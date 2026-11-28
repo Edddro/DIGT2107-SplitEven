@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -134,6 +135,25 @@ class CreateGroupFormTest {
 
         assertEquals("Enter a name", errorTextAtRow(3));
         assertTrue(view.getPendingMemberNames().isEmpty(), "no member should have been added");
+    }
+
+    @Test
+    @DisplayName("TC-038b The member name message clears once a real name is added")
+    void tc038b_memberMessageClearsAfterAValidName() throws Exception {
+        onFxThread(() -> {
+            view.getMemberNameField().setText("");
+            view.getAddMemberButton().fire();
+        });
+        assertEquals("Enter a name", errorTextAtRow(3), "the message should be showing first");
+
+        onFxThread(() -> {
+            view.getMemberNameField().setText("Claire");
+            view.getAddMemberButton().fire();
+        });
+
+        assertEquals("", errorTextAtRow(3), "the message should be gone");
+        assertEquals(List.of("Claire"), view.getPendingMemberNames());
+        assertEquals("", view.getMemberNameField().getText(), "the field should be ready for the next name");
     }
 
     @Test

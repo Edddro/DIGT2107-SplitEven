@@ -1,0 +1,179 @@
+package ca.spliteven.digt2107spliteven.ui;
+
+import ca.spliteven.digt2107spliteven.model.GroupModel;
+import ca.spliteven.digt2107spliteven.service.ExpenseService;
+import ca.spliteven.digt2107spliteven.service.GroupService;
+import ca.spliteven.digt2107spliteven.storage.CsvStorage;
+import javafx.application.Platform;
+import javafx.scene.Node;
+import javafx.scene.control.Label;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.GridPane;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Tests the Create Group form's messages (UI-002, FR-015).
+ *
+ */
+class CreateGroupFormTest {
+
+    @TempDir
+    Path dataDirectory;
+
+    private GroupService groupService;
+    private CreateGroupView view;
+
+    @BeforeAll
+    static void startJavaFx() {
+        try {
+            Platform.startup(() -> {
+            });
+        } catch (IllegalStateException alreadyRunning) {
+            // Another test class in the same run started it first.
+        }
+    }
+
+    /**
+     * Runs a block on the JavaFX thread and waits, so assertions see the result.
+     */
+    private static void onFxThread(Runnable work) throws InterruptedException {
+        final CountDownLatch done = new CountDownLatch(1);
+        final AtomicReference<RuntimeException> failure = new AtomicReference<>();
+        Platform.runLater(() -> {
+            try {
+                work.run();
+            } catch (RuntimeException error) {
+                failure.set(error);
+            } finally {
+                done.countDown();
+            }
+        });
+        assertTrue(done.await(10, TimeUnit.SECONDS), "the JavaFX thread did not finish in time");
+        if (failure.get() != null) {
+            throw failure.get();
+        }
+    }
+
+    @BeforeEach
+    void setUp() throws Exception {
+        onFxThread(() -> {
+            try {
+                groupService = new GroupService(new CsvStorage(dataDirectory));
+                final ExpenseService expenseService = new ExpenseService(groupService);
+                final Navigator navigator = new Navigator(groupService, expenseService, new BorderPane());
+                view = new CreateGroupView();
+                new CreateGroupController(groupService, view, navigator);
+            } catch (Exception error) {
+                throw new IllegalStateException(error);
+            }
+        });
+    }
+
+    /**
+     * Reads an error message straight out of the scene graph, by the grid row it
+     * sits on: row 1 is under Group Name, row 3 is under Member Name. Going
+     * through the real layout keeps the test honest. a label the form never
+     * added would read as absent here, which is the bug these cases exist for.
+     */
+    private String errorTextAtRow(int row) {
+        final GridPane form = (GridPane) view.getRoot().getCenter();
+        for (Node child : form.getChildren()) {
+            final Integer childRow = GridPane.getRowIndex(child);
+            if (child instanceof Label
+                    && child.getStyleClass().contains("field-error")
+                    && childRow != null && childRow == row) {
+                return ((Label) child).getText();
+            }
+        }
+        return null; // the label was never added to the form
+    }
+
+    @Test
+    @DisplayName("TC-037 Blank group name shows a message")
+    void tc037_blankGroupNameShowsAMessage() throws Exception {
+        onFxThread(() -> {
+            view.getGroupNameField().setText("");
+            view.getSaveButton().fire();
+        });
+
+        assertEquals("Group name cannot be blank", errorTextAtRow(1));
+        assertTrue(groupService.getGroups().isEmpty(), "no group should have been saved");
+    }
+
+    @Test
+    @DisplayName("TC-037b A group name of only spaces shows the same message")
+    void tc037b_whitespaceGroupNameShowsAMessage() throws Exception {
+        onFxThread(() -> {
+            view.getGroupNameField().setText("    ");
+            view.getSaveButton().fire();
+        });
+
+        assertEquals("Group name cannot be blank", errorTextAtRow(1));
+        assertTrue(groupService.getGroups().isEmpty(), "no group should have been saved");
+    }
+
+    @Test
+    @DisplayName("TC-038 Blank member name shows a message")
+    void tc038_blankMemberNameShowsAMessage() throws Exception {
+        onFxThread(() -> {
+            view.getMemberNameField().setText("   ");
+            view.getAddMemberButton().fire();
+        });
+
+        assertEquals("Enter a name", errorTextAtRow(3));
+        assertTrue(view.getPendingMemberNames().isEmpty(), "no member should have been added");
+    }
+
+    @Test
+    @DisplayName("TC-039 A valid group is saved and the message is cleared")
+    void tc039_validGroupIsSaved() throws Exception {
+        onFxThread(() -> {
+            view.getGroupNameField().setText("Apartment 4B");
+            view.getMemberNameField().setText("Claire");
+            view.getAddMemberButton().fire();
+            view.getSaveButton().fire();
+        });
+
+        assertEquals(1, groupService.getGroups().size());
+        final GroupModel saved = groupService.getGroups().get(0);
+        assertEquals("Apartment 4B", saved.getName());
+        assertEquals(1, saved.getMembers().size());
+        assertEquals("", errorTextAtRow(1), "no error should be left showing");
+    }
+
+    @Test
+    @DisplayName("TC-039b A name with padding is stored trimmed")
+    void tc039b_groupNameIsTrimmed() throws Exception {
+        onFxThread(() -> {
+            view.getGroupNameField().setText("  Apartment 4B  ");
+            view.getSaveButton().fire();
+        });
+
+        assertEquals("Apartment 4B", groupService.getGroups().get(0).getName());
+    }
+
+    @Test
+    @DisplayName("TC-031 Enter saves from the group name field")
+    void tc031_enterSavesFromTheGroupNameField() throws Exception {
+        onFxThread(() -> {
+            view.getGroupNameField().setText("Trip");
+            assertTrue(view.getSaveButton().isDefaultButton(),
+                    "Save must be the default button for Enter to work");
+            view.getSaveButton().fire();
+        });
+
+        assertEquals(1, groupService.getGroups().size());
+    }
+}

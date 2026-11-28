@@ -119,4 +119,111 @@ class ExpenseServiceTest {
         assertEquals(-1000L, balancesBefore.get(ben));
         assertEquals(-1000L, balancesBefore.get(cai));
     }
+
+    @Test
+    @DisplayName("TC-040 Save an expense split by custom amounts")
+    void tc040_saveCustomAmountSplit() {
+        ExpenseInput valid = new ExpenseInput("10.00", ana, PaymentMethod.DEBIT,
+                LocalDate.of(2026, 10, 20), "Groceries", "", members,
+                SplitMethod.AMOUNT, Map.of(ana, "2", ben, "3", cai, "5"));
+        assertTrue(expenseService.add(group, valid).isValid());
+        assertEquals(Map.of(ana, 200L, ben, 300L, cai, 500L),
+                expenseService.expensesFor(group).get(0).getShares());
+        assertEquals(Map.of(ana, 800L, ben, -300L, cai, -500L),
+                new BalanceService(expenseService).balancesFor(group));
+    }
+
+    @Test
+    @DisplayName("TC-041 Custom amounts must add up to the expense total")
+    void tc041_customAmountsMustMatchTotal() {
+        for (String amount : Arrays.asList("4", "6")) {
+            ExpenseInput invalid = new ExpenseInput("10.00", ana, PaymentMethod.DEBIT,
+                    LocalDate.of(2026, 10, 20), "Groceries", "", members,
+                    SplitMethod.AMOUNT, Map.of(ana, "2", ben, "3", cai, amount));
+            ValidationResult result = expenseService.add(group, invalid);
+            assertFalse(result.isValid());
+            assertEquals(amount.equals("4") ? "Shares are $1.00 below the total"
+                    : "Shares are $1.00 above the total", result.messageFor(ExpenseField.SPLIT));
+        }
+        assertEquals(0, expenseService.countFor(group));
+    }
+
+    @Test
+    @DisplayName("TC-042 Invalid custom amounts are refused")
+    void tc042_invalidCustomAmountsAreRefused() {
+        for (String value : Arrays.asList("-1", "abc", "1.234")) {
+            ExpenseInput invalid = new ExpenseInput("10.00", ana, PaymentMethod.DEBIT,
+                    LocalDate.of(2026, 10, 20), "Groceries", "", members,
+                    SplitMethod.AMOUNT, Map.of(ana, value, ben, "0", cai, "0"));
+            ValidationResult result = expenseService.add(group, invalid);
+            assertFalse(result.isValid());
+            assertEquals("Enter a valid amount for each selected member",
+                    result.messageFor(ExpenseField.SPLIT));
+        }
+        assertEquals(0, expenseService.countFor(group));
+    }
+
+    @Test
+    @DisplayName("TC-043 Save an expense split by percentage")
+    void tc043_savePercentageSplit() {
+        ExpenseInput valid = new ExpenseInput("10.00", ana, PaymentMethod.DEBIT,
+                LocalDate.of(2026, 10, 20), "Groceries", "", members,
+                SplitMethod.PERCENTAGE, Map.of(ana, "50", ben, "30", cai, "20"));
+        assertTrue(expenseService.add(group, valid).isValid());
+        assertEquals(Map.of(ana, 500L, ben, 300L, cai, 200L),
+                expenseService.expensesFor(group).get(0).getShares());
+    }
+
+    @Test
+    @DisplayName("TC-044 Percentages must add up to 100")
+    void tc044_percentagesMustTotal100() {
+        for (String value : Arrays.asList("33", "35")) {
+            ExpenseInput invalid = new ExpenseInput("10.00", ana, PaymentMethod.DEBIT,
+                    LocalDate.of(2026, 10, 20), "Groceries", "", members,
+                    SplitMethod.PERCENTAGE, Map.of(ana, "33", ben, "33", cai, value));
+            ValidationResult result = expenseService.add(group, invalid);
+            assertFalse(result.isValid());
+            assertEquals("Percentages must add up to 100%", result.messageFor(ExpenseField.SPLIT));
+        }
+        assertEquals(0, expenseService.countFor(group));
+    }
+
+    @Test
+    @DisplayName("TC-045 Percentage shares round to the expense total")
+    void tc045_percentageSharesRoundToTotal() {
+        ExpenseInput valid = new ExpenseInput("10.00", ana, PaymentMethod.DEBIT,
+                LocalDate.of(2026, 10, 20), "Groceries", "", members,
+                SplitMethod.PERCENTAGE, Map.of(ana, "33.33", ben, "33.33", cai, "33.34"));
+        assertTrue(expenseService.add(group, valid).isValid());
+        assertEquals(Map.of(ana, 333L, ben, 333L, cai, 334L),
+                expenseService.expensesFor(group).get(0).getShares());
+
+        ExpenseInput tied = new ExpenseInput("0.01", ana, PaymentMethod.DEBIT,
+                LocalDate.of(2026, 10, 20), "Groceries", "", Arrays.asList(ana, ben),
+                SplitMethod.PERCENTAGE, Map.of(ana, "50", ben, "50"));
+        assertTrue(expenseService.add(group, tied).isValid());
+        assertEquals(Map.of(ana, 1L, ben, 0L),
+                expenseService.expensesFor(group).get(1).getShares());
+    }
+
+    @Test
+    @DisplayName("TC-046 Invalid percentages are refused")
+    void tc046_invalidPercentagesAreRefused() {
+        for (String value : Arrays.asList("-1", "abc", "101")) {
+            ExpenseInput invalid = new ExpenseInput("10.00", ana, PaymentMethod.DEBIT,
+                    LocalDate.of(2026, 10, 20), "Groceries", "", members,
+                    SplitMethod.PERCENTAGE, Map.of(ana, value, ben, "0", cai, "0"));
+            assertFalse(expenseService.add(group, invalid).isValid());
+        }
+        assertEquals(0, expenseService.countFor(group));
+    }
+
+    @Test
+    @DisplayName("Supplementary: duplicate sharers are refused")
+    void duplicateSharersAreRefused() {
+        ValidationResult result = expenseService.add(group,
+                standardExpense("10.00", "", Arrays.asList(ana, ana)));
+        assertFalse(result.isValid());
+        assertEquals(0, expenseService.countFor(group));
+    }
 }

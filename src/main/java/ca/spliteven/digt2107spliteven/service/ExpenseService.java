@@ -35,7 +35,9 @@ public class ExpenseService {
                 input.getCategory(),
                 input.getNote(),
                 input.getPaidBy(),
-                input.getSharedBy());
+                input.getSharedBy(),
+                SplitCalculator.calculate(Money.parseToCents(input.getAmountText()),
+                        input.getSharedBy(), input.getSplitMethod(), input.getSplitValues()));
 
         groupService.addExpense(group, expense);
         return result;

@@ -18,23 +18,28 @@ public class CreateGroupController {
             navigator.showMain();
         });
         view.getSaveButton().setOnAction(event -> {
-            System.out.printf("event: %s \n", event);
+            view.clearGroupNameError();
+            // GroupModel refuses a blank name by throwing. Catching it here would be
+            // too late to say anything useful, so ask the same question first.
+            final String groupName = view.getGroupNameField().getText().strip();
+            if (groupName.isEmpty()) {
+                view.showGroupNameError("Group name cannot be blank");
+                return;
+            }
             groupModel = groupModel == null
-                    ? new GroupModel(view.getGroupNameField().getText())
+                    ? new GroupModel(groupName)
                     : groupModel;
             for (String member: view.getPendingMemberNames()) {
                 groupModel.addMember(new MemberModel(member));
             }
             onGroupAdded(groupModel);
-            navigator.showMain();
+            navigator.showMain("Group saved.");
         });
         view.getAddMemberButton().setOnAction(event -> {
             // Add's a member when Enter key is pressed. Good for accessibility.
             view.addPendingMember();
         });
         view.getMemberNameField().setOnAction(event -> {
-            String t = event.getTarget().toString();
-            System.out.printf("event name: %s \n", t);
             view.addPendingMember();
         });
     }

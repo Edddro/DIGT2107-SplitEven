@@ -22,7 +22,21 @@ public class Navigator {
     }
 
     public void showMain() {
+        showMain(null);
+    }
+
+    /**
+     * Returns to the main screen, optionally confirming what just happened
+     * (UI-002). Arriving without a confirmation clears any previous one, so a
+     * message never outlives the action it describes.
+     */
+    public void showMain(String confirmation) {
         mainView.update(service);
+        if (confirmation == null || confirmation.isEmpty()) {
+            mainView.clearConfirmation();
+        } else {
+            mainView.showConfirmation(confirmation);
+        }
         shell.setCenter(mainView.getRoot());
     }
 

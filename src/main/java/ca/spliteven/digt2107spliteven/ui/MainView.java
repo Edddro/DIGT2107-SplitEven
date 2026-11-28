@@ -26,6 +26,7 @@ public class MainView implements Observer {
     private final ObservableList<GroupModel> groups = FXCollections.observableArrayList();
     private final ListView<GroupModel> listView = createListView(groups);
     private final VBox balances = new VBox(12);
+    private final Label message = new Label();
     private final BalanceService balanceService;
     private final BorderPane root;
 
@@ -35,7 +36,8 @@ public class MainView implements Observer {
                 addGroup,
                 addExpense,
                 new Button("Settle Up"),
-                new Button("Expense History"));
+                new Button("Expense History"),
+                message);
 
         addExpense.disableProperty().bind(
                 listView.getSelectionModel().selectedItemProperty().isNull());
@@ -81,6 +83,20 @@ public class MainView implements Observer {
 
     public GroupModel getSelectedGroup() {
         return listView.getSelectionModel().getSelectedItem();
+    }
+
+    /**
+     * Confirms something that finished on another screen, such as saving a group
+     * (UI-002, FR-015). The Create Group form returns here the moment it saves, so
+     * this is the only place its confirmation can be shown.
+     */
+    public void showConfirmation(String text) {
+        message.setStyle("-fx-text-fill: #1b6b32;");
+        message.setText(text);
+    }
+
+    public void clearConfirmation() {
+        message.setText("");
     }
 
     @Override

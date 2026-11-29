@@ -30,9 +30,9 @@ class Test {
 
     private GroupModel createStandardGroup(GroupService groupService) {
         GroupModel group = new GroupModel("Apartment 4B");
-        group.addMember(new MemberModel("Ana"));
-        group.addMember(new MemberModel("Ben"));
-        group.addMember(new MemberModel("Cai"));
+        group.addMember(new MemberModel("Claire"));
+        group.addMember(new MemberModel("Adam"));
+        group.addMember(new MemberModel("Francis"));
         groupService.addGroup(group);
         return group;
     }

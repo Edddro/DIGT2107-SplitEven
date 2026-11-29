@@ -1,3 +1,5 @@
+package ca.spliteven.digt2107spliteven.storage;
+
 import ca.spliteven.digt2107spliteven.model.ExpenseModel;
 import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.model.MemberModel;
@@ -8,7 +10,6 @@ import ca.spliteven.digt2107spliteven.service.ExpenseService;
 import ca.spliteven.digt2107spliteven.service.GroupService;
 import ca.spliteven.digt2107spliteven.service.ValidationResult;
 import ca.spliteven.digt2107spliteven.service.SplitMethod;
-import ca.spliteven.digt2107spliteven.storage.CsvStorage;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -24,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class Test {
+class CsvStorageTest {
     @TempDir
     Path temporaryDirectory;
 

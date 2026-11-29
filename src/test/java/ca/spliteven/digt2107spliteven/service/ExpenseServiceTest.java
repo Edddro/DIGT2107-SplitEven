@@ -219,8 +219,8 @@ class ExpenseServiceTest {
     }
 
     @Test
-    @DisplayName("TC-049 Duplicate sharers are refused")
-    void tc049_duplicateSharersAreRefused() {
+    @DisplayName("TC-074 Duplicate sharers are refused")
+    void tc074_duplicateSharersAreRefused() {
         ValidationResult result = expenseService.add(group,
                 standardExpense("10.00", "", Arrays.asList(claire, claire)));
         assertFalse(result.isValid());

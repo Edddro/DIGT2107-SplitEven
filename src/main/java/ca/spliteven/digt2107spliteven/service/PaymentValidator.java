@@ -50,6 +50,10 @@ public class PaymentValidator {
             receiverOk = false;
         }
 
+        if (payerOk && receiverOk && paidBy.getId().equals(paidTo.getId())) {
+            errors.add(new PaymentError(PaymentField.PAID_TO, "A member cannot pay themselves."));
+            return false;
+        }
         return payerOk && receiverOk;
     }
 
@@ -61,15 +65,31 @@ public class PaymentValidator {
 
     private boolean checkAmount(PaymentInput input, List<PaymentError> errors) {
         String amountText = input.getAmountText();
-        if (amountText == null || amountText.trim().isEmpty() || !Money.isValidAmount(amountText)) {
-            errors.add(new PaymentError(PaymentField.AMOUNT, "Amount must be greater than $0.00"));
+        if (amountText == null || amountText.trim().isEmpty()) {
+            errors.add(new PaymentError(PaymentField.AMOUNT, "Enter an amount"));
+            return false;
+        }
+        if (!Money.isValidAmount(amountText)) {
+            String cleanedAmount = amountText.trim();
+            if (cleanedAmount.startsWith("$")) {
+                cleanedAmount = cleanedAmount.substring(1).trim();
+            }
+            String message;
+            if (cleanedAmount.matches("-\\d+(\\.\\d{1,2})?")) {
+                message = "Amount must be greater than $0.00";
+            } else if (cleanedAmount.matches("\\d+\\.\\d{3,}")) {
+                message = "Use at most two decimal places";
+            } else {
+                message = "Enter a valid amount";
+            }
+            errors.add(new PaymentError(PaymentField.AMOUNT, message));
             return false;
         }
         long cents;
         try {
             cents = Money.parseToCents(amountText);
         } catch (ArithmeticException tooBig) {
-            errors.add(new PaymentError(PaymentField.AMOUNT, "Amount must be greater than $0.00"));
+            errors.add(new PaymentError(PaymentField.AMOUNT, "That amount is too large."));
             return false;
         }
         if (cents <= 0) {

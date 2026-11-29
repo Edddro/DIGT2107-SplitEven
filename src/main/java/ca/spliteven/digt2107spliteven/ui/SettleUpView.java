@@ -3,11 +3,12 @@ package ca.spliteven.digt2107spliteven.ui;
 import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.model.MemberModel;
 import ca.spliteven.digt2107spliteven.model.PaymentMethod;
-import ca.spliteven.digt2107spliteven.service.PaymentError;
+import ca.spliteven.digt2107spliteven.service.PaymentField;
 import ca.spliteven.digt2107spliteven.service.PaymentInput;
 import ca.spliteven.digt2107spliteven.service.PaymentValidation;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -15,6 +16,9 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.ToolBar;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
+
+import java.util.EnumMap;
+import java.util.Map;
 
 public class SettleUpView {
 
@@ -25,6 +29,7 @@ public class SettleUpView {
     private final ComboBox<PaymentMethod> paymentMethodBox = new ComboBox<>();
     private final TextField amountField = new TextField();
 
+    private final Map<PaymentField, Label> errorLabels = new EnumMap<>(PaymentField.class);
     private final Button saveButton = new Button("Save");
     private final Button cancelButton = new Button("Cancel");
     private final Label messageLabel = new Label();
@@ -36,26 +41,40 @@ public class SettleUpView {
         paidByBox.setItems(FXCollections.observableArrayList(group.getMembers()));
         paidToBox.setItems(FXCollections.observableArrayList(group.getMembers()));
         paymentMethodBox.setItems(FXCollections.observableArrayList(PaymentMethod.values()));
-        paidByBox.setMaxWidth(Double.MAX_VALUE);
-        paidToBox.setMaxWidth(Double.MAX_VALUE);
-        paymentMethodBox.setMaxWidth(Double.MAX_VALUE);
-        amountField.setMaxWidth(Double.MAX_VALUE);
+        amountField.setPromptText("12.34");
 
-        final VBox form = new VBox(8,
+        final VBox form = new VBox(2,
                 title,
-                new Label("Paid by"),
-                paidByBox,
-                new Label("Paid to"),
-                paidToBox,
-                new Label("Payment method"),
-                paymentMethodBox,
-                new Label("Amount"),
-                amountField);
+                field("Paid by", paidByBox, PaymentField.PAID_BY),
+                field("Paid to", paidToBox, PaymentField.PAID_TO),
+                field("Payment method", paymentMethodBox, PaymentField.PAYMENT_METHOD),
+                field("Amount", amountField, PaymentField.AMOUNT));
         form.setPadding(new Insets(12));
 
+        saveButton.setDefaultButton(true);
+        cancelButton.setCancelButton(true);
         final ToolBar actions = new ToolBar(saveButton, cancelButton, messageLabel);
         root.setCenter(form);
         root.setBottom(actions);
+    }
+
+    private VBox field(String labelText, Node control, PaymentField field) {
+        final Label label = new Label(labelText);
+        final VBox box = new VBox(2, label, control);
+        box.setPadding(new Insets(6, 0, 6, 0));
+        if (control instanceof ComboBox) {
+            ((ComboBox<?>) control).setMaxWidth(Double.MAX_VALUE);
+        } else if (control instanceof TextField) {
+            ((TextField) control).setMaxWidth(Double.MAX_VALUE);
+        }
+        final Label error = new Label();
+        error.setStyle("-fx-text-fill: #b3261e;");
+        error.setWrapText(true);
+        error.setVisible(false);
+        error.setManaged(false);
+        errorLabels.put(field, error);
+        box.getChildren().add(error);
+        return box;
     }
 
     public PaymentInput readValues() {
@@ -67,21 +86,33 @@ public class SettleUpView {
     }
 
     public void showErrors(PaymentValidation result) {
-        StringBuilder text = new StringBuilder();
-        for (PaymentError error : result.getErrors()) {
-            if (text.length() > 0) {
-                text.append(' ');
-            }
-            text.append(error.getMessage());
+        for (Map.Entry<PaymentField, Label> entry : errorLabels.entrySet()) {
+            final String message = result.messageFor(entry.getKey());
+            final Label label = entry.getValue();
+            label.setText(message == null ? "" : message);
+            label.setVisible(message != null);
+            label.setManaged(message != null);
         }
-        messageLabel.setText(text.toString());
+        messageLabel.setStyle("-fx-text-fill: #b3261e;");
+        messageLabel.setText(result.isValid() ? "" : "Nothing was saved. Fix the fields marked above.");
     }
 
     public void showConfirmation(String message) {
+        messageLabel.setStyle("-fx-text-fill: #1b6b32;");
+        messageLabel.setText(message);
+    }
+
+    public void showSaveError(String message) {
+        messageLabel.setStyle("-fx-text-fill: #b3261e;");
         messageLabel.setText(message);
     }
 
     public void clearMessages() {
+        for (Label label : errorLabels.values()) {
+            label.setText("");
+            label.setVisible(false);
+            label.setManaged(false);
+        }
         messageLabel.setText("");
     }
 

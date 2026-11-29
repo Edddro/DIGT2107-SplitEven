@@ -183,7 +183,7 @@ class PaymentServiceTest {
 
         PaymentValidation blank = paymentService.add(group,
                 payment(ben, ana, PaymentMethod.CASH, "  "));
-        assertEquals("Amount must be greater than $0.00", blank.messageFor(PaymentField.AMOUNT));
+        assertEquals("Enter an amount", blank.messageFor(PaymentField.AMOUNT));
 
         MemberModel outsider = new MemberModel("Drew");
         PaymentValidation outside = paymentService.add(group,
@@ -193,6 +193,84 @@ class PaymentServiceTest {
 
         assertEquals(0, groupService.getPayments(group).size());
         assertEquals(-1000L, balanceService.balancesFor(group).get(ben));
+    }
+
+    @Test
+    @DisplayName("A member cannot pay themselves")
+    void paymentToSelfIsRefused() {
+        addSharedExpense();
+
+        PaymentValidation result = paymentService.add(group,
+                payment(ben, ben, PaymentMethod.CASH, "1.00"));
+
+        assertFalse(result.isValid());
+        assertEquals("A member cannot pay themselves.", result.messageFor(PaymentField.PAID_TO));
+        assertNull(result.messageFor(PaymentField.AMOUNT));
+        assertEquals(0, groupService.getPayments(group).size());
+    }
+
+    @Test
+    @DisplayName("An amount with too many decimal places is refused")
+    void amountWithTooManyDecimalPlacesIsRefused() {
+        addSharedExpense();
+
+        PaymentValidation tooManyDecimals = paymentService.add(group,
+                payment(ben, ana, PaymentMethod.CASH, "1.234"));
+        assertEquals("Use at most two decimal places",
+                tooManyDecimals.messageFor(PaymentField.AMOUNT));
+
+        PaymentValidation negative = paymentService.add(group,
+                payment(ben, ana, PaymentMethod.CASH, "-5.00"));
+        assertEquals("Amount must be greater than $0.00", negative.messageFor(PaymentField.AMOUNT));
+
+        PaymentValidation notANumber = paymentService.add(group,
+                payment(ben, ana, PaymentMethod.CASH, "abc"));
+        assertEquals("Enter a valid amount", notANumber.messageFor(PaymentField.AMOUNT));
+
+        assertEquals(0, groupService.getPayments(group).size());
+    }
+
+    @Test
+    @DisplayName("A partial payment can still be finished with the same person")
+    void partialPaymentCanStillBeFinishedWithTheSamePerson() {
+        MemberModel dee = new MemberModel("Dee");
+        groupService.addMember(group, dee);
+
+        assertTrue(expenseService.add(group, new ExpenseInput("10.00", cai, PaymentMethod.CASH,
+                LocalDate.of(2026, 10, 20), "Groceries", "",
+                Arrays.asList(ana))).isValid());
+        assertTrue(expenseService.add(group, new ExpenseInput("8.00", dee, PaymentMethod.CASH,
+                LocalDate.of(2026, 10, 21), "Rent", "",
+                Arrays.asList(ben))).isValid());
+        assertTrue(expenseService.add(group, new ExpenseInput("1.00", ana, PaymentMethod.CASH,
+                LocalDate.of(2026, 10, 22), "Transport", "",
+                Arrays.asList(dee))).isValid());
+
+        assertEquals(900L, balanceService.amountOwed(group, ana, cai));
+        assertEquals(700L, balanceService.amountOwed(group, ana, dee));
+
+        PaymentValidation overDee = paymentService.add(group,
+                payment(ana, dee, PaymentMethod.CASH, "7.01"));
+        assertEquals("Amount cannot be more than $7.00", overDee.messageFor(PaymentField.AMOUNT));
+        assertEquals(0, groupService.getPayments(group).size());
+
+        assertTrue(paymentService.add(group,
+                payment(ana, cai, PaymentMethod.E_TRANSFER, "2.00")).isValid());
+        assertEquals(700L, balanceService.amountOwed(group, ana, cai));
+
+        PaymentValidation overRemainder = paymentService.add(group,
+                payment(ana, cai, PaymentMethod.E_TRANSFER, "7.01"));
+        assertEquals("Amount cannot be more than $7.00",
+                overRemainder.messageFor(PaymentField.AMOUNT));
+
+        assertTrue(paymentService.add(group,
+                payment(ana, cai, PaymentMethod.E_TRANSFER, "7.00")).isValid());
+
+        Map<MemberModel, Long> balances = balanceService.balancesFor(group);
+        assertEquals(0L, balances.get(ana));
+        assertEquals(-800L, balances.get(ben));
+        assertEquals(100L, balances.get(cai));
+        assertEquals(700L, balances.get(dee));
     }
 
     @Test

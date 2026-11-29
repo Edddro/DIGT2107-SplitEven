@@ -44,7 +44,7 @@ public class CreateGroupView {
     public void addPendingMember() {
         String name = memberNameField.getText().strip();
         if (name.isEmpty()) {                       // quick feedback only; the service is the real check
-            memberError.setText("Enter a name");
+            memberError.setText("Member name cannot be blank");
             return;
         }
         pendingMembers.getItems().add(name);

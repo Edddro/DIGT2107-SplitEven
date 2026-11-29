@@ -121,8 +121,8 @@ class CreateGroupFormTest {
     }
 
     @Test
-    @DisplayName("TC-037 Blank group name shows a message")
-    void tc037_blankGroupNameShowsAMessage() throws Exception {
+    @DisplayName("TC-002 Blank group name is refused")
+    void tc002_blankGroupNameIsRefused() throws Exception {
         onFxThread(() -> {
             view.getGroupNameField().setText("");
             view.getSaveButton().fire();
@@ -133,8 +133,8 @@ class CreateGroupFormTest {
     }
 
     @Test
-    @DisplayName("TC-037b A group name of only spaces shows the same message")
-    void tc037b_whitespaceGroupNameShowsAMessage() throws Exception {
+    @DisplayName("TC-002 A group name of only spaces is refused")
+    void tc002_whitespaceGroupNameIsRefused() throws Exception {
         onFxThread(() -> {
             view.getGroupNameField().setText("    ");
             view.getSaveButton().fire();
@@ -145,25 +145,25 @@ class CreateGroupFormTest {
     }
 
     @Test
-    @DisplayName("TC-038 Blank member name shows a message")
-    void tc038_blankMemberNameShowsAMessage() throws Exception {
+    @DisplayName("TC-005 Blank member name is refused")
+    void tc005_blankMemberNameIsRefused() throws Exception {
         onFxThread(() -> {
             view.getMemberNameField().setText("   ");
             view.getAddMemberButton().fire();
         });
 
-        assertEquals("Enter a name", errorTextAtRow(3));
+        assertEquals("Member name cannot be blank", errorTextAtRow(3));
         assertTrue(view.getPendingMemberNames().isEmpty(), "no member should have been added");
     }
 
     @Test
-    @DisplayName("TC-038b The member name message clears once a real name is added")
-    void tc038b_memberMessageClearsAfterAValidName() throws Exception {
+    @DisplayName("TC-069 The blank member message clears once a real name is added")
+    void tc069_memberMessageClearsAfterAValidName() throws Exception {
         onFxThread(() -> {
             view.getMemberNameField().setText("");
             view.getAddMemberButton().fire();
         });
-        assertEquals("Enter a name", errorTextAtRow(3), "the message should be showing first");
+        assertEquals("Member name cannot be blank", errorTextAtRow(3), "the message should be showing first");
 
         onFxThread(() -> {
             view.getMemberNameField().setText("Claire");
@@ -176,8 +176,8 @@ class CreateGroupFormTest {
     }
 
     @Test
-    @DisplayName("TC-039 A valid group is saved and the message is cleared")
-    void tc039_validGroupIsSaved() throws Exception {
+    @DisplayName("TC-001 A valid group is saved")
+    void tc001_validGroupIsSaved() throws Exception {
         onFxThread(() -> {
             view.getGroupNameField().setText("Apartment 4B");
             view.getMemberNameField().setText("Claire");
@@ -193,8 +193,8 @@ class CreateGroupFormTest {
     }
 
     @Test
-    @DisplayName("TC-039b A name with padding is stored trimmed")
-    void tc039b_groupNameIsTrimmed() throws Exception {
+    @DisplayName("TC-070 A group name with padding is stored trimmed")
+    void tc070_groupNameIsTrimmed() throws Exception {
         onFxThread(() -> {
             view.getGroupNameField().setText("  Apartment 4B  ");
             view.getSaveButton().fire();
@@ -204,8 +204,8 @@ class CreateGroupFormTest {
     }
 
     @Test
-    @DisplayName("TC-031 Enter in the group name field saves the group")
-    void tc031_enterSavesFromTheGroupNameField() throws Exception {
+    @DisplayName("TC-071 Enter in the group name field saves the group")
+    void tc071_enterSavesFromTheGroupNameField() throws Exception {
         onFxThread(() -> {
             view.getGroupNameField().setText("Trip");
             view.getGroupNameField().requestFocus();
@@ -217,8 +217,8 @@ class CreateGroupFormTest {
     }
 
     @Test
-    @DisplayName("TC-031b Enter in the member name field adds a member without saving")
-    void tc031b_enterInTheMemberFieldDoesNotSave() throws Exception {
+    @DisplayName("TC-072 Enter in the member name field adds a member without saving")
+    void tc072_enterInTheMemberFieldDoesNotSave() throws Exception {
         onFxThread(() -> {
             view.getGroupNameField().setText("Trip");
             view.getMemberNameField().setText("Claire");

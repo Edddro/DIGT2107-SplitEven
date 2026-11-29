@@ -10,7 +10,6 @@ import java.io.UncheckedIOException;
 public class CreateGroupController {
 
     private final GroupService groupService;
-    private GroupModel groupModel = null;
 
     public CreateGroupController(GroupService groupService, CreateGroupView view, Navigator navigator) {
         this.groupService = groupService;
@@ -26,14 +25,18 @@ public class CreateGroupController {
                 view.showGroupNameError("Group name cannot be blank");
                 return;
             }
-            groupModel = groupModel == null
-                    ? new GroupModel(groupName)
-                    : groupModel;
+            // Built fresh on every press. Keeping one between presses meant a
+            // retry after a failed save added the pending members a second time.
+            final GroupModel group = new GroupModel(groupName);
             for (String member: view.getPendingMemberNames()) {
-                groupModel.addMember(new MemberModel(member));
+                group.addMember(new MemberModel(member));
             }
-            onGroupAdded(groupModel);
-            navigator.showMain("Group saved.");
+            // A failed save explains itself and leaves the form up with the
+            // typed name still in it, so neither the confirmation nor the trip
+            // back to the main screen should happen unless the save worked.
+            if (onGroupAdded(group)) {
+                navigator.showMain("Group saved.");
+            }
         });
         view.getAddMemberButton().setOnAction(event -> {
             // Add's a member when Enter key is pressed. Good for accessibility.
@@ -44,15 +47,18 @@ public class CreateGroupController {
         });
     }
 
-    void onGroupAdded(GroupModel group) {
+    /** Saves the group, or says why it could not be saved. True only if it was saved. */
+    boolean onGroupAdded(GroupModel group) {
         try {
             groupService.addGroup(group);
+            return true;
         } catch (UncheckedIOException error) {
             Alert alert = new Alert(Alert.AlertType.ERROR);
             alert.setTitle("Could not save group");
             alert.setHeaderText("The group was not saved");
             alert.setContentText(error.getCause().getMessage());
             alert.showAndWait();
+            return false;
         }
     }
 

@@ -4,6 +4,7 @@ import ca.spliteven.digt2107spliteven.model.ExpenseModel;
 import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.model.MemberModel;
 import ca.spliteven.digt2107spliteven.model.PaymentMethod;
+import ca.spliteven.digt2107spliteven.model.PaymentModel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -158,5 +159,19 @@ class BalanceServiceTest {
             assertTrue(elapsedNanos < 1_000_000_000L,
                     "balance update " + (run + 1) + " took " + elapsedNanos + " ns");
         }
+    }
+
+    @Test
+    @DisplayName("A payment updates both balances")
+    void paymentUpdatesBothBalances() {
+        List<ExpenseModel> expenses = Collections.singletonList(expense(ana, 3000L, ana, ben, cai));
+        PaymentModel payment = new PaymentModel(ben, ana, 400L, PaymentMethod.CASH);
+
+        Map<MemberModel, Long> balances = BalanceService.calculate(
+                members, expenses, Collections.singletonList(payment));
+
+        assertEquals(1600L, balances.get(ana));
+        assertEquals(-600L, balances.get(ben));
+        assertEquals(-1000L, balances.get(cai));
     }
 }

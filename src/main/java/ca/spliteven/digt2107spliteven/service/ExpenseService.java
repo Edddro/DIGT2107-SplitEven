@@ -2,6 +2,7 @@ package ca.spliteven.digt2107spliteven.service;
 
 import ca.spliteven.digt2107spliteven.model.ExpenseModel;
 import ca.spliteven.digt2107spliteven.model.GroupModel;
+import ca.spliteven.digt2107spliteven.model.PaymentModel;
 
 import java.util.*;
 
@@ -52,5 +53,10 @@ public class ExpenseService {
 
     public int countFor(GroupModel group) {
         return expensesFor(group).size();
+    }
+
+    public List<PaymentModel> paymentsFor(GroupModel group) {
+        Objects.requireNonNull(group, "group");
+        return groupService.getPayments(group);
     }
 }

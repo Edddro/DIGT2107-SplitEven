@@ -5,7 +5,6 @@ import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.model.MemberModel;
 import ca.spliteven.digt2107spliteven.model.PaymentModel;
 
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,10 +22,33 @@ public class BalanceService {
     /** The current balance, in cents, of every member of the group. */
     public Map<MemberModel, Long> balancesFor(GroupModel group) {
         Objects.requireNonNull(group, "group");
-        // Payments are not recorded anywhere yet (BS-003).
         return calculate(group.getMembers(),
                 expenseService.expensesFor(group),
-                Collections.emptyList());
+                expenseService.paymentsFor(group));
+    }
+
+    public long amountOwed(GroupModel group, MemberModel payer, MemberModel receiver) {
+        Objects.requireNonNull(payer, "payer");
+        Objects.requireNonNull(receiver, "receiver");
+        if (payer.getId().equals(receiver.getId())) {
+            return 0L;
+        }
+        Map<MemberModel, Long> balances = balancesFor(group);
+        long payerBalance = balanceOf(balances, payer);
+        long receiverBalance = balanceOf(balances, receiver);
+        if (payerBalance >= 0 || receiverBalance <= 0) {
+            return 0L;
+        }
+        return Math.min(-payerBalance, receiverBalance);
+    }
+
+    private static long balanceOf(Map<MemberModel, Long> balances, MemberModel member) {
+        for (Map.Entry<MemberModel, Long> entry : balances.entrySet()) {
+            if (entry.getKey().getId().equals(member.getId())) {
+                return entry.getValue();
+            }
+        }
+        return 0L;
     }
 
     /** Credits each payer, debits each sharer, and applies payments; balances sum to zero. */

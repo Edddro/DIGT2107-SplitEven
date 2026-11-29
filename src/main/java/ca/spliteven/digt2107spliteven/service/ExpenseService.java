@@ -29,14 +29,17 @@ public class ExpenseService {
             return result;
         }
 
+        final long amountCents = Money.parseToCents(input.getAmountText());
         ExpenseModel expense = new ExpenseModel(
-                Money.parseToCents(input.getAmountText()),
+                amountCents,
                 input.getPaymentMethod(),
                 input.getDate(),
                 input.getCategory(),
                 input.getNote(),
                 input.getPaidBy(),
-                input.getSharedBy());
+                input.getSharedBy(),
+                SplitCalculator.calculate(amountCents,
+                        input.getSharedBy(), input.getSplitMethod(), input.getSplitValues()));
 
         groupService.addExpense(group, expense);
         return result;

@@ -1,3 +1,5 @@
+package ca.spliteven.digt2107spliteven.storage;
+
 import ca.spliteven.digt2107spliteven.model.ExpenseModel;
 import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.model.MemberModel;
@@ -7,7 +9,7 @@ import ca.spliteven.digt2107spliteven.service.ExpenseInput;
 import ca.spliteven.digt2107spliteven.service.ExpenseService;
 import ca.spliteven.digt2107spliteven.service.GroupService;
 import ca.spliteven.digt2107spliteven.service.ValidationResult;
-import ca.spliteven.digt2107spliteven.storage.CsvStorage;
+import ca.spliteven.digt2107spliteven.service.SplitMethod;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -17,20 +19,21 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class Test {
+class CsvStorageTest {
     @TempDir
     Path temporaryDirectory;
 
     private GroupModel createStandardGroup(GroupService groupService) {
         GroupModel group = new GroupModel("Apartment 4B");
-        group.addMember(new MemberModel("Ana"));
-        group.addMember(new MemberModel("Ben"));
-        group.addMember(new MemberModel("Cai"));
+        group.addMember(new MemberModel("Claire"));
+        group.addMember(new MemberModel("Adam"));
+        group.addMember(new MemberModel("Francis"));
         groupService.addGroup(group);
         return group;
     }
@@ -137,5 +140,59 @@ class Test {
 
         assertTrue(groupService.getGroups().isEmpty());
         assertFalse(Files.exists(emptyDataDirectory));
+    }
+
+    @org.junit.jupiter.api.Test
+    @DisplayName("TC-047 Unequal shares survive reload")
+    void tc047_unequalSharesSurviveReload() throws IOException {
+        CsvStorage storage = new CsvStorage(temporaryDirectory);
+        GroupService service = new GroupService(storage);
+        GroupModel group = createStandardGroup(service);
+        List<MemberModel> members = group.getMembers();
+        ExpenseInput input = new ExpenseInput("10.00", members.get(0), PaymentMethod.DEBIT,
+                LocalDate.of(2026, 10, 20), "Groceries", "", members, SplitMethod.AMOUNT,
+                Map.of(members.get(0), "2", members.get(1), "3", members.get(2), "5"));
+        assertTrue(new ExpenseService(service).add(group, input).isValid());
+        ExpenseInput percentageInput = new ExpenseInput("10.00", members.get(0),
+                PaymentMethod.DEBIT, LocalDate.of(2026, 10, 20), "Groceries", "", members,
+                SplitMethod.PERCENTAGE,
+                Map.of(members.get(0), "50", members.get(1), "30", members.get(2), "20"));
+        assertTrue(new ExpenseService(service).add(group, percentageInput).isValid());
+
+        GroupService reloaded = new GroupService(storage);
+        GroupModel loadedGroup = reloaded.getGroups().get(0);
+        Map<MemberModel, Long> shares = new ExpenseService(reloaded)
+                .expensesFor(loadedGroup).get(0).getShares();
+        assertEquals(200L, shares.get(loadedGroup.getMembers().get(0)));
+        assertEquals(300L, shares.get(loadedGroup.getMembers().get(1)));
+        assertEquals(500L, shares.get(loadedGroup.getMembers().get(2)));
+        Map<MemberModel, Long> percentageShares = new ExpenseService(reloaded)
+                .expensesFor(loadedGroup).get(1).getShares();
+        assertEquals(500L, percentageShares.get(loadedGroup.getMembers().get(0)));
+        assertEquals(300L, percentageShares.get(loadedGroup.getMembers().get(1)));
+        assertEquals(200L, percentageShares.get(loadedGroup.getMembers().get(2)));
+    }
+
+    @org.junit.jupiter.api.Test
+    @DisplayName("TC-048 Older expenses load as equal splits")
+    void tc048_olderExpensesLoadAsEqualSplits() throws IOException {
+        CsvStorage storage = new CsvStorage(temporaryDirectory);
+        GroupService service = new GroupService(storage);
+        GroupModel group = createStandardGroup(service);
+        addStandardExpense(service, group);
+        Path expenses = temporaryDirectory.resolve("expenses.csv");
+        List<String> rows = Files.readAllLines(expenses);
+        Files.write(expenses, Arrays.asList(
+                rows.get(0).substring(0, rows.get(0).lastIndexOf(',')),
+                rows.get(1).substring(0, rows.get(1).lastIndexOf(','))));
+
+        GroupService reloaded = new GroupService(storage);
+        GroupModel loadedGroup = reloaded.getGroups().get(0);
+        assertEquals(1500L, new ExpenseService(reloaded).expensesFor(loadedGroup).get(0)
+                .getShares().get(loadedGroup.getMembers().get(0)));
+        assertEquals(1500L, new ExpenseService(reloaded).expensesFor(loadedGroup).get(0)
+                .getShares().get(loadedGroup.getMembers().get(1)));
+        assertEquals(1500L, new ExpenseService(reloaded).expensesFor(loadedGroup).get(0)
+                .getShares().get(loadedGroup.getMembers().get(2)));
     }
 }

@@ -7,7 +7,10 @@ import ca.spliteven.digt2107spliteven.model.PaymentMethod;
 import ca.spliteven.digt2107spliteven.service.ExpenseField;
 import ca.spliteven.digt2107spliteven.service.ExpenseInput;
 import ca.spliteven.digt2107spliteven.service.Money;
+import ca.spliteven.digt2107spliteven.service.SplitMethod;
 import ca.spliteven.digt2107spliteven.service.ValidationResult;
+import javafx.beans.value.ChangeListener;
+import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
@@ -31,6 +34,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -56,6 +60,9 @@ public class AddExpenseView {
     private final ComboBox<String> categoryBox = new ComboBox<>();
     private final TextField noteField = new TextField();
     private final List<CheckBox> sharedByBoxes = new ArrayList<>();
+    private final ComboBox<SplitMethod> splitMethodBox = new ComboBox<>();
+    private final Map<MemberModel, TextField> splitFields = new LinkedHashMap<>();
+    private final VBox splitValues = new VBox(4);
 
     private final Map<ExpenseField, Label> errorLabels = new EnumMap<>(ExpenseField.class);
     private final Button saveButton = new Button("Save");
@@ -73,6 +80,16 @@ public class AddExpenseView {
         paidByBox.setItems(FXCollections.observableArrayList(group.getMembers()));
         paymentMethodBox.setItems(FXCollections.observableArrayList(PaymentMethod.values()));
         categoryBox.setItems(FXCollections.observableArrayList(CATEGORIES));
+        splitMethodBox.setItems(FXCollections.observableArrayList(SplitMethod.values()));
+        splitMethodBox.setValue(SplitMethod.EQUAL);
+        splitMethodBox.valueProperty().addListener(new ChangeListener<SplitMethod>() {
+            @Override
+            public void changed(ObservableValue<? extends SplitMethod> observable, SplitMethod previous,
+                    SplitMethod current) {
+                clearSplitFields();
+                updateSplitFields();
+            }
+        });
         amountField.setPromptText("12.34");
         noteField.setPromptText("optional");
 
@@ -85,7 +102,10 @@ public class AddExpenseView {
                 field("Date", datePicker, ExpenseField.DATE),
                 field("Category", categoryBox, ExpenseField.CATEGORY),
                 field("Note", noteField, null),
-                field("Shared by", sharedByControl(), ExpenseField.SHARED_BY));
+                field("Shared by", sharedByControl(), ExpenseField.SHARED_BY),
+                field("Split method", splitMethodBox, ExpenseField.SPLIT),
+                splitValues);
+        updateSplitFields();
 
         final ScrollPane formScroll = new ScrollPane(form);
         formScroll.setFitToWidth(true);
@@ -139,10 +159,43 @@ public class AddExpenseView {
             final CheckBox checkBox = new CheckBox(member.getName());
             checkBox.setUserData(member);
             checkBox.setSelected(true);
+            TextField shareField = new TextField();
+            shareField.setPromptText("Share");
+            splitFields.put(member, shareField);
+            checkBox.selectedProperty().addListener(new ChangeListener<Boolean>() {
+                @Override
+                public void changed(ObservableValue<? extends Boolean> observable, Boolean previous,
+                        Boolean current) {
+                    updateSplitFields();
+                }
+            });
             sharedByBoxes.add(checkBox);
             box.getChildren().add(checkBox);
         }
         return box;
+    }
+
+    private void updateSplitFields() {
+        splitValues.getChildren().clear();
+        SplitMethod method = splitMethodBox.getValue();
+        if (method == null || method == SplitMethod.EQUAL) {
+            return;
+        }
+
+        for (CheckBox checkBox : sharedByBoxes) {
+            if (checkBox.isSelected()) {
+                MemberModel member = (MemberModel) checkBox.getUserData();
+                TextField shareField = splitFields.get(member);
+                shareField.setPromptText(method == SplitMethod.AMOUNT ? "Amount" : "Percentage");
+                splitValues.getChildren().add(new HBox(8, new Label(member.getName()), shareField));
+            }
+        }
+    }
+
+    private void clearSplitFields() {
+        for (TextField field : splitFields.values()) {
+            field.clear();
+        }
     }
 
     /** What the user has entered right now, untouched and unchecked. */
@@ -153,6 +206,10 @@ public class AddExpenseView {
                 sharedBy.add((MemberModel) checkBox.getUserData());
             }
         }
+        Map<MemberModel, String> values = new LinkedHashMap<>();
+        for (Map.Entry<MemberModel, TextField> entry : splitFields.entrySet()) {
+            values.put(entry.getKey(), entry.getValue().getText());
+        }
         return new ExpenseInput(
                 amountField.getText(),
                 paidByBox.getValue(),
@@ -160,7 +217,7 @@ public class AddExpenseView {
                 datePicker.getValue(),
                 categoryBox.getValue(),
                 noteField.getText(),
-                sharedBy);
+                sharedBy, splitMethodBox.getValue(), values);
     }
 
     /** Puts each message beside the field that caused it. */
@@ -203,6 +260,8 @@ public class AddExpenseView {
         categoryBox.getSelectionModel().clearSelection();
         noteField.clear();
         datePicker.setValue(LocalDate.now());
+        splitMethodBox.setValue(SplitMethod.EQUAL);
+        clearSplitFields();
         for (CheckBox checkBox : sharedByBoxes) {
             checkBox.setSelected(true);
         }

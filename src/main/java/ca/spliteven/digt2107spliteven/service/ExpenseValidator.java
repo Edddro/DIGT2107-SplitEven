@@ -5,6 +5,9 @@ import ca.spliteven.digt2107spliteven.model.MemberModel;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * Checks an Add Expense submission before anything is saved.
@@ -39,6 +42,21 @@ public class ExpenseValidator {
         checkCategory(input, errors);
         checkSharedBy(group, input, errors);
 
+        boolean canCheckSplit = true;
+        for (ValidationError error : errors) {
+            if (error.getField() == ExpenseField.AMOUNT || error.getField() == ExpenseField.SHARED_BY) {
+                canCheckSplit = false;
+                break;
+            }
+        }
+        if (canCheckSplit) {
+            try {
+                SplitCalculator.calculate(Money.parseToCents(input.getAmountText()),
+                        input.getSharedBy(), input.getSplitMethod(), input.getSplitValues());
+            } catch (IllegalArgumentException invalidSplit) {
+                errors.add(new ValidationError(ExpenseField.SPLIT, invalidSplit.getMessage()));
+            }
+        }
         return new ValidationResult(errors);
     }
 
@@ -112,10 +130,16 @@ public class ExpenseValidator {
             errors.add(new ValidationError(ExpenseField.SHARED_BY, "Select at least one member"));
             return;
         }
+        Set<UUID> memberIds = new HashSet<>();
         for (MemberModel member : sharedBy) {
-            if (!isInGroup(group, member)) {
+            if (member == null || !isInGroup(group, member)) {
                 errors.add(new ValidationError(ExpenseField.SHARED_BY,
                         "Everyone sharing the expense must be a member of this group."));
+                return;
+            }
+            if (!memberIds.add(member.getId())) {
+                errors.add(new ValidationError(ExpenseField.SHARED_BY,
+                        "A member can only be selected once."));
                 return;
             }
         }

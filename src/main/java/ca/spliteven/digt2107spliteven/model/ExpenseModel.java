@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.math.BigInteger;
 
 /**
  * One expense paid by a member and shared by one or more members (GE-002,
@@ -25,6 +26,7 @@ public class ExpenseModel {
     private final String note;
     private final MemberModel paidBy;
     private final List<MemberModel> sharedBy;
+    private final Map<MemberModel, Long> shares;
 
     public ExpenseModel(long amountCents,
             PaymentMethod paymentMethod,
@@ -46,6 +48,20 @@ public class ExpenseModel {
             String note,
             MemberModel paidBy,
             List<MemberModel> sharedBy) {
+        this(id, creationTime, amountCents, paymentMethod, date, category, note, paidBy,
+                sharedBy, equalShares(amountCents, sharedBy));
+    }
+
+    public ExpenseModel(long amountCents, PaymentMethod paymentMethod, LocalDate date,
+            String category, String note, MemberModel paidBy, List<MemberModel> sharedBy,
+            Map<MemberModel, Long> shares) {
+        this(UUID.randomUUID(), Instant.now().toEpochMilli(), amountCents, paymentMethod,
+                date, category, note, paidBy, sharedBy, shares);
+    }
+
+    public ExpenseModel(UUID id, long creationTime, long amountCents, PaymentMethod paymentMethod,
+            LocalDate date, String category, String note, MemberModel paidBy,
+            List<MemberModel> sharedBy, Map<MemberModel, Long> shares) {
         Objects.requireNonNull(id, "id");
         if (amountCents <= 0) {
             throw new IllegalArgumentException("Amount must be greater than zero");
@@ -65,6 +81,22 @@ public class ExpenseModel {
         if (sharedBy == null || sharedBy.isEmpty()) {
             throw new IllegalArgumentException("An expense must be shared by at least one member");
         }
+        if (shares == null || shares.size() != sharedBy.size()) {
+            throw new IllegalArgumentException("Every sharer must have exactly one share");
+        }
+        Map<MemberModel, Long> copiedShares = new LinkedHashMap<>();
+        BigInteger sum = BigInteger.ZERO;
+        for (MemberModel member : sharedBy) {
+            Long share = shares.get(member);
+            if (member == null || share == null || share < 0 || copiedShares.containsKey(member)) {
+                throw new IllegalArgumentException("Invalid expense share");
+            }
+            copiedShares.put(member, share);
+            sum = sum.add(BigInteger.valueOf(share));
+        }
+        if (!sum.equals(BigInteger.valueOf(amountCents))) {
+            throw new IllegalArgumentException("Shares must add up to the expense total");
+        }
         this.id = id;
         this.creationTime = creationTime;
         this.amountCents = amountCents;
@@ -74,6 +106,7 @@ public class ExpenseModel {
         this.note = note == null ? "" : note.trim();
         this.paidBy = paidBy;
         this.sharedBy = Collections.unmodifiableList(new ArrayList<>(sharedBy));
+        this.shares = Collections.unmodifiableMap(copiedShares);
     }
 
     public UUID getId() {
@@ -110,9 +143,15 @@ public class ExpenseModel {
         return paidBy;
     }
 
-    /** How much each person owes, split equally in cents
-     *  If it doesn't divide evenly, the first people each pay one extra cent */
+    /** How much each person owes, in whole cents. */
     public Map<MemberModel, Long> getShares() {
+        return shares;
+    }
+
+    private static Map<MemberModel, Long> equalShares(long amountCents, List<MemberModel> sharedBy) {
+        if (sharedBy == null || sharedBy.isEmpty()) {
+            throw new IllegalArgumentException("An expense must be shared by at least one member");
+        }
         long baseShare = amountCents / sharedBy.size();
         long leftoverCents = amountCents % sharedBy.size();
         Map<MemberModel, Long> shares = new LinkedHashMap<>();

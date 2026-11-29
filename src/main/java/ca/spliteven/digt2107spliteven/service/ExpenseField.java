@@ -10,5 +10,6 @@ public enum ExpenseField {
     PAYMENT_METHOD,
     DATE,
     CATEGORY,
-    SHARED_BY
+    SHARED_BY,
+    SPLIT
 }

@@ -18,6 +18,14 @@ data.
 To use a different folder while reviewing or testing, set the Java system
 property `spliteven.dataDir` to that folder in the run configuration.
 
+Expenses can be split equally, by amount, or by percentage. Custom amounts must
+add up to the expense total; percentages must add up to 100. Percentage shares
+are rounded to whole cents, with leftover cents assigned to the largest
+fractional shares (ties follow the selected member order).
+
+The expense CSV stores each member's resulting share in cents. Older CSV files
+without share amounts still load as equal splits.
+
 ## Running tests
 
 Run the unit tests from the project directory with `sh mvnw clean test`. On

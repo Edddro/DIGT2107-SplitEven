@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -32,6 +33,7 @@ public class CsvStorage implements Storage {
     private static final String PAID_BY_ID = "paidById";
     private static final String PAID_TO_ID = "paidToId";
     private static final String SHARED_BY_IDS = "sharedByIds";
+    private static final String SHARE_CENTS = "shareCents";
 
     private static final String GROUP_FILE = "groups.csv";
     private static final String MEMBER_FILE = "members.csv";
@@ -42,7 +44,7 @@ public class CsvStorage implements Storage {
     private static final List<String> MEMBER_HEADER = List.of(ID, GROUP_ID, NAME);
     private static final List<String> EXPENSE_HEADER = List.of(
             ID, CREATION_TIME, GROUP_ID, AMOUNT_CENTS, PAYMENT_METHOD,
-            DATE, CATEGORY, NOTE, PAID_BY_ID, SHARED_BY_IDS);
+            DATE, CATEGORY, NOTE, PAID_BY_ID, SHARED_BY_IDS, SHARE_CENTS);
     private static final List<String> PAYMENT_HEADER = List.of(
             GROUP_ID, PAID_BY_ID, PAID_TO_ID, AMOUNT_CENTS);
 
@@ -79,7 +81,8 @@ public class CsvStorage implements Storage {
                         expense.getCategory(),
                         expense.getNote(),
                         expense.getPaidBy().getId().toString(),
-                        encodeMemberIds(expense.getSharedBy())));
+                        encodeMemberIds(expense.getSharedBy()),
+                        encodeShares(expense)));
             }
             for (PaymentModel payment : appData.getPayments(group)) {
                 paymentRows.add(List.of(
@@ -123,7 +126,10 @@ public class CsvStorage implements Storage {
             GroupModel group = requireGroup(groupsById, groupId);
             MemberModel payer = requireMember(membersById, expenseRow.get(8));
             List<MemberModel> sharers = decodeMembers(expenseRow.get(9), membersById);
-            ExpenseModel expense = new ExpenseModel(
+            // CSVs written before GE-003 have no share column and used equal splits.
+            Map<MemberModel, Long> shares = expenseRow.size() > 10
+                    ? decodeShares(expenseRow.get(10), sharers) : null;
+            ExpenseModel expense = shares == null ? new ExpenseModel(
                     parseExpenseId(expenseRow.get(0)),
                     Long.parseLong(expenseRow.get(1)),
                     Long.parseLong(expenseRow.get(3)),
@@ -132,7 +138,11 @@ public class CsvStorage implements Storage {
                     expenseRow.get(6),
                     expenseRow.get(7),
                     payer,
-                    sharers);
+                    sharers) : new ExpenseModel(
+                    parseExpenseId(expenseRow.get(0)), Long.parseLong(expenseRow.get(1)),
+                    Long.parseLong(expenseRow.get(3)), PaymentMethod.valueOf(expenseRow.get(4)),
+                    LocalDate.parse(expenseRow.get(5)), expenseRow.get(6), expenseRow.get(7),
+                    payer, sharers, shares);
             appData.expensesFor(group).add(expense);
         }
 
@@ -187,9 +197,35 @@ public class CsvStorage implements Storage {
             if (encodedIds.length() > 0) {
                 encodedIds.append(';');
             }
+
             encodedIds.append(member.getId());
         }
         return encodedIds.toString();
+    }
+
+    private static String encodeShares(ExpenseModel expense) {
+        List<String> values = new ArrayList<>();
+        for (MemberModel member : expense.getSharedBy()) {
+            values.add(Long.toString(expense.getShares().get(member)));
+        }
+        return String.join(";", values);
+    }
+
+    private static Map<MemberModel, Long> decodeShares(String encoded, List<MemberModel> members)
+            throws IOException {
+        String[] values = encoded.split(";", -1);
+        if (values.length != members.size()) {
+            throw new IOException("Saved expense has an invalid number of shares");
+        }
+        Map<MemberModel, Long> shares = new LinkedHashMap<>();
+        try {
+            for (int i = 0; i < values.length; i++) {
+                shares.put(members.get(i), Long.parseLong(values[i]));
+            }
+        } catch (NumberFormatException error) {
+            throw new IOException("Saved expense has an invalid share", error);
+        }
+        return shares;
     }
 
     private static List<MemberModel> decodeMembers(

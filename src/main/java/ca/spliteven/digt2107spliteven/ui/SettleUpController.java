@@ -1,0 +1,35 @@
+package ca.spliteven.digt2107spliteven.ui;
+
+import ca.spliteven.digt2107spliteven.model.GroupModel;
+import ca.spliteven.digt2107spliteven.service.PaymentService;
+import ca.spliteven.digt2107spliteven.service.PaymentValidation;
+
+public class SettleUpController {
+
+    private final PaymentService paymentService;
+    private final SettleUpView view;
+    private final GroupModel group;
+
+    public SettleUpController(PaymentService paymentService,
+            SettleUpView view,
+            Navigator navigator,
+            GroupModel group) {
+        this.paymentService = paymentService;
+        this.view = view;
+        this.group = group;
+
+        view.getSaveButton().setOnAction(event -> save());
+        view.getCancelButton().setOnAction(event -> navigator.showMain());
+    }
+
+    private void save() {
+        view.clearMessages();
+        PaymentValidation result = paymentService.add(group, view.readValues());
+        if (!result.isValid()) {
+            view.showErrors(result);
+            return;
+        }
+        view.clearForm();
+        view.showConfirmation("Payment saved.");
+    }
+}

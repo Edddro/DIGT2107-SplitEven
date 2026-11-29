@@ -44,7 +44,7 @@ public class CsvStorage implements Storage {
             ID, CREATION_TIME, GROUP_ID, AMOUNT_CENTS, PAYMENT_METHOD,
             DATE, CATEGORY, NOTE, PAID_BY_ID, SHARED_BY_IDS);
     private static final List<String> PAYMENT_HEADER = List.of(
-            GROUP_ID, PAID_BY_ID, PAID_TO_ID, AMOUNT_CENTS);
+            GROUP_ID, PAID_BY_ID, PAID_TO_ID, AMOUNT_CENTS, PAYMENT_METHOD);
 
     private final Path dataDirectory;
 
@@ -86,7 +86,8 @@ public class CsvStorage implements Storage {
                         group.getId().toString(),
                         payment.getPaidBy().getId().toString(),
                         payment.getPaidTo().getId().toString(),
-                        Long.toString(payment.getAmountCents())));
+                        Long.toString(payment.getAmountCents()),
+                        payment.getPaymentMethod().name()));
             }
         }
 
@@ -142,7 +143,10 @@ public class CsvStorage implements Storage {
             MemberModel payer = requireMember(membersById, paymentRow.get(1));
             MemberModel receiver = requireMember(membersById, paymentRow.get(2));
             PaymentModel payment = new PaymentModel(
-                    payer, receiver, Long.parseLong(paymentRow.get(3)));
+                    payer,
+                    receiver,
+                    Long.parseLong(paymentRow.get(3)),
+                    PaymentMethod.valueOf(paymentRow.get(4)));
             appData.paymentsFor(group).add(payment);
         }
 

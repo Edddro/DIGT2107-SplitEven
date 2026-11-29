@@ -23,6 +23,13 @@ public class MainController {
                 navigator.showAddExpense(group);
             }
         });
+
+        view.getSettleUp().setOnAction(event -> {
+            final GroupModel group = view.getSelectedGroup();
+            if (group != null) {
+                navigator.showSettleUp(group);
+            }
+        });
     }
 
 

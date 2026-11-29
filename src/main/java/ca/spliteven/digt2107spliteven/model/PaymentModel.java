@@ -6,8 +6,10 @@ public class PaymentModel {
     private final MemberModel paidBy;
     private final MemberModel paidTo;
     private final long amountCents;
+    private final PaymentMethod paymentMethod;
 
-    public PaymentModel(MemberModel paidBy, MemberModel paidTo, long amountCents) {
+    public PaymentModel(MemberModel paidBy, MemberModel paidTo, long amountCents,
+            PaymentMethod paymentMethod) {
         if (paidBy == null || paidTo == null) {
             throw new IllegalArgumentException("A payment needs a payer and a receiver");
         }
@@ -17,9 +19,13 @@ public class PaymentModel {
         if (amountCents <= 0) {
             throw new IllegalArgumentException("Amount must be greater than zero");
         }
+        if (paymentMethod == null) {
+            throw new IllegalArgumentException("Payment method cannot be null");
+        }
         this.paidBy = paidBy;
         this.paidTo = paidTo;
         this.amountCents = amountCents;
+        this.paymentMethod = paymentMethod;
     }
 
     public MemberModel getPaidBy() {
@@ -32,5 +38,9 @@ public class PaymentModel {
 
     public long getAmountCents() {
         return amountCents;
+    }
+
+    public PaymentMethod getPaymentMethod() {
+        return paymentMethod;
     }
 }

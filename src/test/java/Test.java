@@ -89,7 +89,7 @@ class Test {
                 Arrays.asList(originalMembers.get(0), originalMembers.get(2)));
         assertTrue(new ExpenseService(originalGroupService).add(originalGroup, expenseInput).isValid());
         PaymentModel originalPayment = new PaymentModel(
-                originalMembers.get(1), originalMembers.get(0), 1500);
+                originalMembers.get(1), originalMembers.get(0), 1500, PaymentMethod.E_TRANSFER);
         originalGroupService.addPayment(originalGroup, originalPayment);
         ExpenseModel originalExpense = new ExpenseService(originalGroupService)
                 .expensesFor(originalGroup).get(0);
@@ -126,6 +126,7 @@ class Test {
         assertEquals(originalPayment.getPaidBy().getId(), reloadedPayment.getPaidBy().getId());
         assertEquals(originalPayment.getPaidTo().getId(), reloadedPayment.getPaidTo().getId());
         assertEquals(originalPayment.getAmountCents(), reloadedPayment.getAmountCents());
+        assertEquals(originalPayment.getPaymentMethod(), reloadedPayment.getPaymentMethod());
     }
 
     @org.junit.jupiter.api.Test

@@ -1,0 +1,102 @@
+package ca.spliteven.digt2107spliteven.service;
+
+import ca.spliteven.digt2107spliteven.model.GroupModel;
+import ca.spliteven.digt2107spliteven.model.MemberModel;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+public class PaymentValidator {
+
+    private final BalanceService balanceService;
+
+    public PaymentValidator(BalanceService balanceService) {
+        this.balanceService = Objects.requireNonNull(balanceService);
+    }
+
+    public PaymentValidation validate(GroupModel group, PaymentInput input) {
+        List<PaymentError> errors = new ArrayList<>();
+        boolean peopleOk = checkPeople(group, input, errors);
+        checkPaymentMethod(input, errors);
+        boolean amountOk = checkAmount(input, errors);
+        if (peopleOk && amountOk) {
+            checkWithinDebt(group, input, errors);
+        }
+        return new PaymentValidation(errors);
+    }
+
+    private boolean checkPeople(GroupModel group, PaymentInput input, List<PaymentError> errors) {
+        MemberModel paidBy = input.getPaidBy();
+        MemberModel paidTo = input.getPaidTo();
+        boolean payerOk = true;
+        boolean receiverOk = true;
+
+        if (paidBy == null) {
+            errors.add(new PaymentError(PaymentField.PAID_BY, "Choose who paid."));
+            payerOk = false;
+        } else if (!isInGroup(group, paidBy)) {
+            errors.add(new PaymentError(PaymentField.PAID_BY,
+                    "That person is not a member of this group."));
+            payerOk = false;
+        }
+
+        if (paidTo == null) {
+            errors.add(new PaymentError(PaymentField.PAID_TO, "Choose who received the payment."));
+            receiverOk = false;
+        } else if (!isInGroup(group, paidTo)) {
+            errors.add(new PaymentError(PaymentField.PAID_TO,
+                    "That person is not a member of this group."));
+            receiverOk = false;
+        }
+
+        return payerOk && receiverOk;
+    }
+
+    private void checkPaymentMethod(PaymentInput input, List<PaymentError> errors) {
+        if (input.getPaymentMethod() == null) {
+            errors.add(new PaymentError(PaymentField.PAYMENT_METHOD, "Choose a payment method"));
+        }
+    }
+
+    private boolean checkAmount(PaymentInput input, List<PaymentError> errors) {
+        String amountText = input.getAmountText();
+        if (amountText == null || amountText.trim().isEmpty() || !Money.isValidAmount(amountText)) {
+            errors.add(new PaymentError(PaymentField.AMOUNT, "Amount must be greater than $0.00"));
+            return false;
+        }
+        long cents;
+        try {
+            cents = Money.parseToCents(amountText);
+        } catch (ArithmeticException tooBig) {
+            errors.add(new PaymentError(PaymentField.AMOUNT, "Amount must be greater than $0.00"));
+            return false;
+        }
+        if (cents <= 0) {
+            errors.add(new PaymentError(PaymentField.AMOUNT, "Amount must be greater than $0.00"));
+            return false;
+        }
+        return true;
+    }
+
+    private void checkWithinDebt(GroupModel group, PaymentInput input, List<PaymentError> errors) {
+        long cents = Money.parseToCents(input.getAmountText());
+        long maximum = balanceService.amountOwed(group, input.getPaidBy(), input.getPaidTo());
+        if (cents > maximum) {
+            errors.add(new PaymentError(PaymentField.AMOUNT,
+                    "Amount cannot be more than $" + Money.format(maximum)));
+        }
+    }
+
+    private boolean isInGroup(GroupModel group, MemberModel member) {
+        if (group == null) {
+            return false;
+        }
+        for (MemberModel candidate : group.getMembers()) {
+            if (candidate.getId().equals(member.getId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

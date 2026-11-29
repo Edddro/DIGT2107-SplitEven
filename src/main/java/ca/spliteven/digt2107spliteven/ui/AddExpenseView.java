@@ -66,7 +66,7 @@ public class AddExpenseView {
     public AddExpenseView(GroupModel group) {
         this.group = group;
 
-        final Label title = new Label("Add Expense  —  " + group.getName());
+        final Label title = new Label("Add Expense - " + group.getName());
         title.setFont(Font.font(18));
         title.setPadding(new Insets(12, 12, 0, 12));
 

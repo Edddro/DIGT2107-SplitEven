@@ -22,7 +22,16 @@ public class Navigator {
     }
 
     public void showMain() {
+        showMain(null);
+    }
+
+    public void showMain(String confirmation) {
         mainView.update(service);
+        if (confirmation == null || confirmation.isEmpty()) {
+            mainView.clearConfirmation();
+        } else {
+            mainView.showConfirmation(confirmation);
+        }
         shell.setCenter(mainView.getRoot());
     }
 

@@ -10,7 +10,6 @@ import java.io.UncheckedIOException;
 public class CreateGroupController {
 
     private final GroupService groupService;
-    private GroupModel groupModel = null;
 
     public CreateGroupController(GroupService groupService, CreateGroupView view, Navigator navigator) {
         this.groupService = groupService;
@@ -18,36 +17,40 @@ public class CreateGroupController {
             navigator.showMain();
         });
         view.getSaveButton().setOnAction(event -> {
-            System.out.printf("event: %s \n", event);
-            groupModel = groupModel == null
-                    ? new GroupModel(view.getGroupNameField().getText())
-                    : groupModel;
-            for (String member: view.getPendingMemberNames()) {
-                groupModel.addMember(new MemberModel(member));
+            view.clearGroupNameError();
+            final String groupName = view.getGroupNameField().getText().strip();
+            if (groupName.isEmpty()) {
+                view.showGroupNameError("Group name cannot be blank");
+                return;
             }
-            onGroupAdded(groupModel);
-            navigator.showMain();
+            final GroupModel group = new GroupModel(groupName);
+            for (String member: view.getPendingMemberNames()) {
+                group.addMember(new MemberModel(member));
+            }
+            if (onGroupAdded(group)) {
+                navigator.showMain("Group saved.");
+            }
         });
         view.getAddMemberButton().setOnAction(event -> {
-            // Add's a member when Enter key is pressed. Good for accessibility.
+            // Add's a member when Enter key is pressed. 
             view.addPendingMember();
         });
         view.getMemberNameField().setOnAction(event -> {
-            String t = event.getTarget().toString();
-            System.out.printf("event name: %s \n", t);
             view.addPendingMember();
         });
     }
 
-    void onGroupAdded(GroupModel group) {
+    boolean onGroupAdded(GroupModel group) {
         try {
             groupService.addGroup(group);
+            return true;
         } catch (UncheckedIOException error) {
             Alert alert = new Alert(Alert.AlertType.ERROR);
             alert.setTitle("Could not save group");
             alert.setHeaderText("The group was not saved");
             alert.setContentText(error.getCause().getMessage());
             alert.showAndWait();
+            return false;
         }
     }
 

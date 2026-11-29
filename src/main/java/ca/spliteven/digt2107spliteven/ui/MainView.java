@@ -85,11 +85,6 @@ public class MainView implements Observer {
         return listView.getSelectionModel().getSelectedItem();
     }
 
-    /**
-     * Confirms something that finished on another screen, such as saving a group
-     * (UI-002, FR-015). The Create Group form returns here the moment it saves, so
-     * this is the only place its confirmation can be shown.
-     */
     public void showConfirmation(String text) {
         message.setStyle("-fx-text-fill: #1b6b32;");
         message.setText(text);

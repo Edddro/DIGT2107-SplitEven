@@ -29,10 +29,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Tests the Create Group form's messages (UI-002, FR-015).
- *
- */
+/** Tests the Create Group form's messages (UI-002, FR-015). */
 class CreateGroupFormTest {
 
     @TempDir
@@ -41,11 +38,7 @@ class CreateGroupFormTest {
     private GroupService groupService;
     private CreateGroupView view;
 
-    /**
-     * One window, reused by every test. Save and Cancel only claim Enter and Esc
-     * once their scene belongs to a window that is showing, so a form tested
-     * outside one would answer the keyboard differently than it does in the app.
-     */
+    // one window for every test. Enter and Esc only work once the scene is in a window that's showing
     private static Stage stage;
 
     @BeforeAll
@@ -58,9 +51,7 @@ class CreateGroupFormTest {
         }
     }
 
-    /**
-     * Runs a block on the JavaFX thread and waits, so assertions see the result.
-     */
+    /** Runs a block on the JavaFX thread and waits, so assertions see the result. */
     private static void onFxThread(Runnable work) throws InterruptedException {
         final CountDownLatch done = new CountDownLatch(1);
         final AtomicReference<RuntimeException> failure = new AtomicReference<>();
@@ -109,18 +100,13 @@ class CreateGroupFormTest {
         });
     }
 
-    /** Presses Enter on a control, as a keyboard user would. */
+    /** Presses Enter on a control. */
     private static void pressEnter(Node target) {
         target.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "\r", "", KeyCode.ENTER,
                 false, false, false, false));
     }
 
-    /**
-     * Reads an error message straight out of the scene graph, by the grid row it
-     * sits on: row 1 is under Group Name, row 3 is under Member Name. Going
-     * through the real layout keeps the test honest. a label the form never
-     * added would read as absent here, which is the bug these cases exist for.
-     */
+    // reads an error message out of the form itself: row 1 is under Group Name, row 3 under Member Name
     private String errorTextAtRow(int row) {
         final GridPane form = (GridPane) view.getRoot().getCenter();
         for (Node child : form.getChildren()) {

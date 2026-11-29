@@ -21,9 +21,7 @@ public class CreateGroupView {
     public CreateGroupView() {
         this.root = new BorderPane();
         cancelButton.setCancelButton(true); // accessibility + keyboard
-        // Enter saves from the group name field. The member field keeps Enter for
-        // itself via its own onAction, so it still adds a member (NFR-006).
-        saveButton.setDefaultButton(true);
+        saveButton.setDefaultButton(true); // the member field keeps Enter via its own onAction
         final ToolBar toolBar = new ToolBar(cancelButton, saveButton);
         final Label groupNameLabel = new Label("Group Name");
         final Label memberNameLabel = new Label("Member Name");
@@ -32,7 +30,7 @@ public class CreateGroupView {
         memberNameLabel.setLabelFor(memberNameField);
         groupForm.add(groupNameLabel, 0 , 0);
         groupForm.add(groupNameField, 1, 0);
-        groupForm.add(groupNameError, 1, 1);    // sits under the field it belongs to (FR-015)
+        groupForm.add(groupNameError, 1, 1);
 
         groupForm.add(memberNameLabel, 0 , 2);
         groupForm.add(memberNameField, 1, 2);
@@ -59,10 +57,9 @@ public class CreateGroupView {
         return pendingMembers.getItems();
     }
 
-    /** Shows why the group name was refused, under the field itself (UI-002, FR-015). */
     public void showGroupNameError(String message) {
         groupNameError.setText(message);
-        groupNameField.requestFocus();           // put the cursor where the fix is (NFR-006)
+        groupNameField.requestFocus();           // cursor goes where the fix is (NFR-006)
     }
 
     public void clearGroupNameError() {
@@ -97,8 +94,7 @@ public class CreateGroupView {
     private static Label errorLabel() {
         Label l = new Label();
         l.getStyleClass().add("field-error");
-        // No stylesheet is loaded yet, so the colour is set here to match the
-        // Add Expense form. Move both to CSS once the app has one.
+        // TODO move to CSS once we have a stylesheet
         l.setStyle("-fx-text-fill: #b3261e;");
         l.setWrapText(true);
         return l;

@@ -65,3 +65,32 @@ The prototype unit tests passed. The messy part was coordinating.
 3. Next time we want about 7 days of buffer at the end so reviews and fixes aren't right up against the deadline.
 4. We're bumping required reviews to 2 out of 4, even though the team charter only said 1. One review wasn't catching enough before stuff landed.
 5. Vacation plans need at least 2 weeks' notice so we can move work around before someone is out.
+
+## Iteration 2.2 (documentation and prototype)
+
+**Dates:** November 9 - November 29, 2026
+
+### Goals
+
+- custom and percentage splits, field errors, and recording a payment
+- refine the stories and test cases
+- iteration 2.2 documentation and prototype
+
+### Results
+
+- custom and percentage splits, field errors, and Settle Up merged
+- new stories added, and the test cases refined
+- documentation updated for the new stories and test cases
+
+### Retrospective
+
+Overall everything went well, but we ended up doing some work at the last minute because we were focusing on exams.
+
+Don't:
+
+- open pull requests the day they're due
+
+Do:
+
+- get each sprint done a week ahead
+- have iteration 3.1 done by December 19, even though it is due January 3, so we can take Christmas break

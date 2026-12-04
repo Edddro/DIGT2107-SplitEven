@@ -46,6 +46,12 @@ public class Navigator {
         shell.setCenter(view.getRoot());
     }
 
+    public void showEditGroup(GroupModel group) {
+        EditGroupView view = new EditGroupView(group);
+        new EditGroupController(service, view, this, group);
+        shell.setCenter(view.getRoot());
+    }
+
     public void showAddExpense(GroupModel group) {    // built fresh each time: an empty form
         AddExpenseView view = new AddExpenseView(group);
         new AddExpenseController(expenseService, view, this, group);

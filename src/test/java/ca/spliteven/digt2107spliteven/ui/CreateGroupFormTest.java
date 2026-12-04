@@ -49,6 +49,8 @@ class CreateGroupFormTest {
         } catch (IllegalStateException alreadyRunning) {
             // Another test class in the same run started it first.
         }
+        // Keep JavaFX running after closeTheWindow(), so UI test classes that run later still work.
+        Platform.setImplicitExit(false);
     }
 
     /** Runs a block on the JavaFX thread and waits, so assertions see the result. */

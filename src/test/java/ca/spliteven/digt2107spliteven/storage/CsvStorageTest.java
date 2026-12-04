@@ -133,6 +133,24 @@ class CsvStorageTest {
     }
 
     @org.junit.jupiter.api.Test
+    @DisplayName("TC-064 and TC-075 Saved group changes reload")
+    void tc064_tc075_savedGroupChangesReload() throws IOException {
+        CsvStorage storage = new CsvStorage(temporaryDirectory);
+        GroupService groupService = new GroupService(storage);
+        GroupModel group = createStandardGroup(groupService);
+        MemberModel edward = new MemberModel("Edward");
+
+        groupService.saveGroupChanges(group, "Unit 12", List.of(edward));
+
+        GroupModel reloadedGroup = new GroupService(storage).getGroups().get(0);
+        assertEquals(group.getId(), reloadedGroup.getId());
+        assertEquals("Unit 12", reloadedGroup.getName());
+        assertEquals(4, reloadedGroup.getMembers().size());
+        assertEquals(edward.getId(), reloadedGroup.getMembers().get(3).getId());
+        assertEquals("Edward", reloadedGroup.getMembers().get(3).getName());
+    }
+
+    @org.junit.jupiter.api.Test
     @DisplayName("TC-021 First start with no data")
     void tc021_firstStartWithNoData() throws IOException {
         Path emptyDataDirectory = temporaryDirectory.resolve("empty");

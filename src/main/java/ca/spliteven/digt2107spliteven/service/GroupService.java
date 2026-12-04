@@ -56,6 +56,16 @@ public class GroupService {
         notifyObservers();
     }
 
+    /** Saves the Edit Group screen: the new name and any new members, together (FR-020, FR-002). */
+    public void saveGroupChanges(GroupModel group, String newName, List<MemberModel> newMembers) {
+        try {
+            dataRepository.updateGroup(group, newName, newMembers);
+        } catch (IOException error) {
+            throw new UncheckedIOException("Could not save group", error);
+        }
+        notifyObservers();
+    }
+
     void addExpense(GroupModel group, ExpenseModel expense) {
         try {
             dataRepository.addExpense(group, expense);

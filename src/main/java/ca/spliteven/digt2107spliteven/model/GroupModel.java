@@ -40,6 +40,14 @@ public class GroupModel {
         return name;
     }
 
+    /** Gives the group a new name. The ID, members and expenses stay the same (FR-020). */
+    public void rename(String newName) {
+        if (newName == null || newName.trim().isEmpty()) {
+            throw new IllegalArgumentException("Group name cannot be blank");
+        }
+        this.name = newName.strip();
+    }
+
     public List<MemberModel> getMembers() {
         return members;
     }

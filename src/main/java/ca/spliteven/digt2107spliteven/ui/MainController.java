@@ -17,6 +17,13 @@ public class MainController {
             navigator.showAddGroup();
         });
 
+        view.getEditGroup().setOnAction(event -> {
+            final GroupModel group = view.getSelectedGroup();
+            if (group != null) {
+                navigator.showEditGroup(group);
+            }
+        });
+
         view.getAddExpense().setOnAction(event -> {
             final GroupModel group = view.getSelectedGroup();
             if (group != null) {

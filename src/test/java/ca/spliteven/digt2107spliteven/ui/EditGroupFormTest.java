@@ -140,7 +140,12 @@ class EditGroupFormTest {
         return errorTextAtRow(3);
     }
 
-    // reads an error message out of the form: row 1 is under Group Name, row 3 under Member Name
+    private String removeError() {
+        return errorTextAtRow(5);
+    }
+
+    // reads an error message out of the form: row 1 is under Group Name, row 3 under Member Name,
+    // row 5 under the member list
     private String errorTextAtRow(int row) {
         final GridPane form = (GridPane) view.getRoot().getCenter();
         for (Node child : form.getChildren()) {
@@ -266,6 +271,48 @@ class EditGroupFormTest {
         assertEquals(0L, after.get(edward));
         assertNotNull(findByText(shell.getCenter(), "Group saved."),
                 "the main screen should show the confirmation");
+    }
+
+    @Test
+    @DisplayName("TC-037 Remove a member with a zero balance")
+    void tc037_removeMemberWithZeroBalance() throws Exception {
+        onFxThread(() -> {
+            groupService.addMember(group, new MemberModel("Edward"));
+            openEditGroup();
+        });
+        assertTrue(view.getRemoveButton().isDisabled(), "Remove needs a selected member");
+
+        onFxThread(() -> {
+            view.getMemberList().getSelectionModel().select(3);
+            view.getRemoveButton().fire();
+        });
+        assertEquals(List.of("Claire", "Adam", "Francis"), memberNamesOnScreen());
+        assertEquals(4, group.getActiveMembers().size(), "nothing should be saved before Save");
+
+        onFxThread(() -> view.getSaveButton().fire());
+
+        assertEquals(List.of("Claire", "Adam", "Francis"),
+                memberNames(groupService.getGroups().get(0).getActiveMembers()));
+        assertNotNull(findByText(shell.getCenter(), "Group saved."),
+                "the main screen should show the confirmation");
+    }
+
+    @Test
+    @DisplayName("TC-038 A member with a balance cannot be removed")
+    void tc038_memberWithBalanceCannotBeRemoved() throws Exception {
+        onFxThread(() -> {
+            assertTrue(new ExpenseService(groupService).add(group, new ExpenseInput("30.00",
+                    group.getMembers().get(0), PaymentMethod.DEBIT, LocalDate.of(2026, 12, 1),
+                    "Groceries", "", group.getMembers())).isValid());
+            view.getMemberList().getSelectionModel().select(1);
+            view.getRemoveButton().fire();
+        });
+
+        assertEquals("Adam still owes $10.00", removeError());
+        assertEquals(List.of("Claire", "Adam", "Francis"), memberNamesOnScreen());
+
+        onFxThread(() -> view.getSaveButton().fire());
+        assertEquals(List.of("Claire", "Adam", "Francis"), memberNames(group.getActiveMembers()));
     }
 
     @Test

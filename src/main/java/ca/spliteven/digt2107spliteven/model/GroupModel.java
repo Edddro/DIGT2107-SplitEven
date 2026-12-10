@@ -50,8 +50,20 @@ public class GroupModel {
         return name.strip();
     }
 
+    /** Everyone who has ever been in the group, for balances and past expenses. */
     public List<MemberModel> getMembers() {
         return members;
+    }
+
+    /** Only the members who have not been removed (GE-005). */
+    public List<MemberModel> getActiveMembers() {
+        final List<MemberModel> active = new ArrayList<>();
+        for (MemberModel member : members) {
+            if (!member.isRemoved()) {
+                active.add(member);
+            }
+        }
+        return active;
     }
 
     public List<ExpenseModel> getExpenses() {

@@ -112,7 +112,7 @@ public class PaymentValidator {
         if (group == null) {
             return false;
         }
-        for (MemberModel candidate : group.getMembers()) {
+        for (MemberModel candidate : group.getActiveMembers()) {
             if (candidate.getId().equals(member.getId())) {
                 return true;
             }

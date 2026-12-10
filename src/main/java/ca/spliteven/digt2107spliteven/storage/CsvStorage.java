@@ -34,6 +34,7 @@ public class CsvStorage implements Storage {
     private static final String PAID_TO_ID = "paidToId";
     private static final String SHARED_BY_IDS = "sharedByIds";
     private static final String SHARE_CENTS = "shareCents";
+    private static final String REMOVED = "removed";
 
     private static final String GROUP_FILE = "groups.csv";
     private static final String MEMBER_FILE = "members.csv";
@@ -41,7 +42,7 @@ public class CsvStorage implements Storage {
     private static final String PAYMENT_FILE = "payments.csv";
 
     private static final List<String> GROUP_HEADER = List.of(ID, NAME);
-    private static final List<String> MEMBER_HEADER = List.of(ID, GROUP_ID, NAME);
+    private static final List<String> MEMBER_HEADER = List.of(ID, GROUP_ID, NAME, REMOVED);
     private static final List<String> EXPENSE_HEADER = List.of(
             ID, CREATION_TIME, GROUP_ID, AMOUNT_CENTS, PAYMENT_METHOD,
             DATE, CATEGORY, NOTE, PAID_BY_ID, SHARED_BY_IDS, SHARE_CENTS);
@@ -68,7 +69,8 @@ public class CsvStorage implements Storage {
                 memberRows.add(List.of(
                         member.getId().toString(),
                         group.getId().toString(),
-                        member.getName()));
+                        member.getName(),
+                        Boolean.toString(member.isRemoved())));
             }
             for (ExpenseModel expense : appData.getExpenses(group)) {
                 expenseRows.add(List.of(
@@ -118,6 +120,8 @@ public class CsvStorage implements Storage {
             GroupModel group = requireGroup(groupsById, groupId);
             MemberModel member = new MemberModel(
                     parseUuid(memberRow.get(0), "member id"), memberRow.get(2));
+            // CSVs written before GE-005 have no removed column, so everyone in them is active.
+            member.setRemoved(memberRow.size() > 3 && Boolean.parseBoolean(memberRow.get(3)));
             group.addMember(member);
             membersById.put(member.getId(), member);
         }

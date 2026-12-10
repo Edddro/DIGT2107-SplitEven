@@ -16,7 +16,7 @@ import java.util.List;
 
 /**
  * Changes an existing group (GE-007). Opens with the group's current name and members.
- * New members are only listed here until Save is pressed.
+ * Members added or removed here are not saved until Save is pressed.
  */
 public class EditGroupView {
 
@@ -29,7 +29,10 @@ public class EditGroupView {
     private final TextField memberNameField = new TextField();
     private final Label memberError = errorLabel();
     private final ListView<MemberModel> memberList = new ListView<>();
+    private final Button removeButton = new Button("Remove");
+    private final Label removeError = errorLabel();
     private final List<MemberModel> pendingMembers = new ArrayList<>();
+    private final List<MemberModel> removedMembers = new ArrayList<>();
 
     public EditGroupView(GroupModel group) {
         cancelButton.setCancelButton(true);
@@ -50,7 +53,13 @@ public class EditGroupView {
         groupForm.add(addMemberButton, 2, 2);
         groupForm.add(memberError, 1, 3);
         groupForm.add(memberList, 0, 4, 3, 1);
-        memberList.getItems().setAll(group.getMembers());
+        memberList.getItems().setAll(group.getActiveMembers());
+        groupForm.add(removeButton, 0, 5);
+        groupForm.add(removeError, 1, 5, 2, 1);
+        removeButton.disableProperty().bind(
+                memberList.getSelectionModel().selectedItemProperty().isNull());
+        memberList.getSelectionModel().selectedItemProperty().addListener(
+                (observable, previous, current) -> removeError.setText(""));
 
         root.setCenter(groupForm);
         root.setBottom(new ToolBar(cancelButton, saveButton));
@@ -79,9 +88,26 @@ public class EditGroupView {
         memberNameField.requestFocus();
     }
 
+    /** Takes a member off the list. They are removed from the group with Save. */
+    public void removeMember(MemberModel member) {
+        if (!pendingMembers.remove(member)) {    // someone added on this screen was never saved
+            removedMembers.add(member);
+        }
+        memberList.getItems().remove(member);
+    }
+
+    public void showRemoveError(String message) {
+        removeError.setText(message);
+    }
+
     /** Members added on this screen that have not been saved yet. */
     public List<MemberModel> getPendingMembers() {
         return Collections.unmodifiableList(pendingMembers);
+    }
+
+    /** Members taken off the list on this screen that are still saved in the group. */
+    public List<MemberModel> getRemovedMembers() {
+        return Collections.unmodifiableList(removedMembers);
     }
 
     public BorderPane getRoot() {
@@ -110,6 +136,10 @@ public class EditGroupView {
 
     public ListView<MemberModel> getMemberList() {
         return memberList;
+    }
+
+    public Button getRemoveButton() {
+        return removeButton;
     }
 
     private static Label errorLabel() {

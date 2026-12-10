@@ -73,7 +73,7 @@ public class MainView implements Observer {
                         setText(null);
                     } else {
                         setText(groupModel.getName()
-                                + "  (" + groupModel.getMembers().size() + " members)");
+                                + "  (" + groupModel.getActiveMembers().size() + " members)");
                     }
                 }
         });

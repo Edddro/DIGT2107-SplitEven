@@ -24,12 +24,9 @@ public class GroupModel {
         if (id == null) {
             throw new IllegalArgumentException("ID cannot be null");
         }
-        if (name == null || name.trim().isEmpty()) {
-            throw new IllegalArgumentException("Group name cannot be blank");
-        }
         this.id = id;
         this.creationTime = Instant.now().toEpochMilli();
-        this.name = name;
+        this.name = cleanName(name);
     }
 
     public UUID getId() {
@@ -42,10 +39,15 @@ public class GroupModel {
 
     /** Gives the group a new name. The ID, members and expenses stay the same (FR-020). */
     public void rename(String newName) {
-        if (newName == null || newName.trim().isEmpty()) {
+        this.name = cleanName(newName);
+    }
+
+    /** Refuses a blank name and drops the spaces around it, so new and renamed groups match. */
+    private static String cleanName(String name) {
+        if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Group name cannot be blank");
         }
-        this.name = newName.strip();
+        return name.strip();
     }
 
     public List<MemberModel> getMembers() {

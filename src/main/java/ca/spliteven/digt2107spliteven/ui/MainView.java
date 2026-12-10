@@ -22,6 +22,7 @@ import java.util.Map;
 public class MainView implements Observer {
 
     private final Button addGroup = new Button("Add Group");
+    private final Button editGroup = new Button("Edit Group");
     private final Button addExpense = new Button("Add Expense");
     private final Button settleUp = new Button("Settle Up");
     private final ObservableList<GroupModel> groups = FXCollections.observableArrayList();
@@ -35,11 +36,14 @@ public class MainView implements Observer {
         this.balanceService = balanceService;
         final ToolBar toolBar = new ToolBar(
                 addGroup,
+                editGroup,
                 addExpense,
                 settleUp,
                 new Button("Expense History"),
                 message);
 
+        editGroup.disableProperty().bind(
+                listView.getSelectionModel().selectedItemProperty().isNull());
         addExpense.disableProperty().bind(
                 listView.getSelectionModel().selectedItemProperty().isNull());
         settleUp.disableProperty().bind(
@@ -78,6 +82,10 @@ public class MainView implements Observer {
 
     public Button getAddGroup() {
         return addGroup;
+    }
+
+    public Button getEditGroup() {
+        return editGroup;
     }
 
     public Button getAddExpense() {

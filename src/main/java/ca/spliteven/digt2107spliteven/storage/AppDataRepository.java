@@ -51,6 +51,25 @@ public class AppDataRepository {
         saveOrRollback(() -> group.getMembers().remove(member));
     }
 
+    /**
+     * Renames a group and adds new members in one save. If the save fails, the old name
+     * comes back and the new members are taken out again.
+     */
+    public void updateGroup(GroupModel group, String newName, List<MemberModel> newMembers)
+            throws IOException {
+        requireKnownGroup(group);
+        final List<MemberModel> added = List.copyOf(newMembers);   // also refuses null members
+        final String oldName = group.getName();
+        group.rename(newName);                                     // refuses a blank name before any change
+        for (MemberModel member : added) {
+            group.addMember(member);
+        }
+        saveOrRollback(() -> {
+            group.getMembers().removeAll(added);
+            group.rename(oldName);
+        });
+    }
+
     public void addExpense(GroupModel group, ExpenseModel expense) throws IOException {
         requireKnownGroup(group);
         List<ExpenseModel> expenses = appData.expensesFor(group);

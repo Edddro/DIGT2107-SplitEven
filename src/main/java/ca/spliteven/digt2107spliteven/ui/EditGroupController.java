@@ -16,7 +16,7 @@ public class EditGroupController {
             view.clearGroupNameError();
             try {
                 groupService.saveGroupChanges(group, view.getGroupNameField().getText(),
-                        view.getPendingMembers());
+                        view.getPendingMembers(), view.getRemovedMembers());
             } catch (IllegalArgumentException error) {
                 view.showGroupNameError(error.getMessage());   // e.g. "Group name cannot be blank"
                 return;
@@ -29,6 +29,16 @@ public class EditGroupController {
         // New members are only listed until Save (FR-002); Cancel throws them away.
         view.getAddMemberButton().setOnAction(event -> addPendingMember(view));
         view.getMemberNameField().setOnAction(event -> addPendingMember(view));
+        view.getRemoveButton().setOnAction(event -> {
+            final MemberModel member = view.getMemberList().getSelectionModel().getSelectedItem();
+            try {
+                groupService.requireSettled(group, member);
+            } catch (IllegalArgumentException error) {
+                view.showRemoveError(error.getMessage());   // e.g. "Adam still owes $10.00"
+                return;
+            }
+            view.removeMember(member);
+        });
     }
 
     private static void addPendingMember(EditGroupView view) {

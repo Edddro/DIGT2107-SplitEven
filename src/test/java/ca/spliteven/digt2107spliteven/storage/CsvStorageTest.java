@@ -5,6 +5,7 @@ import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.model.MemberModel;
 import ca.spliteven.digt2107spliteven.model.PaymentMethod;
 import ca.spliteven.digt2107spliteven.model.PaymentModel;
+import ca.spliteven.digt2107spliteven.service.BalanceService;
 import ca.spliteven.digt2107spliteven.service.ExpenseInput;
 import ca.spliteven.digt2107spliteven.service.ExpenseService;
 import ca.spliteven.digt2107spliteven.service.GroupService;
@@ -20,6 +21,7 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -140,7 +142,7 @@ class CsvStorageTest {
         GroupModel group = createStandardGroup(groupService);
         MemberModel edward = new MemberModel("Edward");
 
-        groupService.saveGroupChanges(group, "Unit 12", List.of(edward));
+        groupService.saveGroupChanges(group, "Unit 12", List.of(edward), List.of());
 
         GroupModel reloadedGroup = new GroupService(storage).getGroups().get(0);
         assertEquals(group.getId(), reloadedGroup.getId());
@@ -148,6 +150,38 @@ class CsvStorageTest {
         assertEquals(4, reloadedGroup.getMembers().size());
         assertEquals(edward.getId(), reloadedGroup.getMembers().get(3).getId());
         assertEquals("Edward", reloadedGroup.getMembers().get(3).getName());
+    }
+
+    @org.junit.jupiter.api.Test
+    @DisplayName("TC-076 A removed member's past expenses stay in the history")
+    void tc076_removedMembersPastExpensesStay() throws IOException {
+        CsvStorage storage = new CsvStorage(temporaryDirectory);
+        GroupService groupService = new GroupService(storage);
+        GroupModel group = createStandardGroup(groupService);
+        MemberModel claire = group.getMembers().get(0);
+        MemberModel adam = group.getMembers().get(1);
+        assertTrue(new ExpenseService(groupService).add(group, new ExpenseInput(
+                "30.00", claire, PaymentMethod.DEBIT, LocalDate.of(2026, 12, 1),
+                "Groceries", "", group.getMembers())).isValid());
+        groupService.addPayment(group, new PaymentModel(adam, claire, 1000, PaymentMethod.CASH));
+
+        groupService.saveGroupChanges(group, "Apartment 4B", List.of(), List.of(adam));
+
+        GroupService reloaded = new GroupService(storage);
+        GroupModel reloadedGroup = reloaded.getGroups().get(0);
+        assertEquals(List.of("Claire", "Francis"), names(reloadedGroup.getActiveMembers()));
+        ExpenseService expenses = new ExpenseService(reloaded);
+        assertEquals(1, expenses.countFor(reloadedGroup));
+        assertEquals(3000L, expenses.expensesFor(reloadedGroup).get(0).getAmountCents());
+        assertEquals(List.of("Claire", "Adam", "Francis"),
+                names(expenses.expensesFor(reloadedGroup).get(0).getSharedBy()));
+        // The calculation keeps Adam at zero; the main screen leaves removed members out.
+        assertEquals(List.of(1000L, 0L, -1000L),
+                List.copyOf(new BalanceService(expenses).balancesFor(reloadedGroup).values()));
+    }
+
+    private static List<String> names(List<MemberModel> members) {
+        return members.stream().map(MemberModel::getName).collect(Collectors.toList());
     }
 
     @org.junit.jupiter.api.Test

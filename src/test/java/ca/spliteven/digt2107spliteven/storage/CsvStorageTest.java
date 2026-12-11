@@ -175,7 +175,7 @@ class CsvStorageTest {
         assertEquals(3000L, expenses.expensesFor(reloadedGroup).get(0).getAmountCents());
         assertEquals(List.of("Claire", "Adam", "Francis"),
                 names(expenses.expensesFor(reloadedGroup).get(0).getSharedBy()));
-        // Adam stays in the balances, settled up.
+        // The calculation keeps Adam at zero; the main screen leaves removed members out.
         assertEquals(List.of(1000L, 0L, -1000L),
                 List.copyOf(new BalanceService(expenses).balancesFor(reloadedGroup).values()));
     }

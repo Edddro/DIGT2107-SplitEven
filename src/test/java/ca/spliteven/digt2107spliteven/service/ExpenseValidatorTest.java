@@ -11,18 +11,20 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ExpenseValidatorTest {
 
     private ExpenseService expenseService;
     private GroupModel group;
-    private MemberModel ana;
-    private MemberModel ben;
-    private MemberModel cai;
+    private MemberModel claire;
+    private MemberModel adam;
+    private MemberModel francis;
     private List<MemberModel> members;
 
     @BeforeEach
@@ -31,16 +33,16 @@ class ExpenseValidatorTest {
         GroupService groupService = new GroupService();
         groupService.addGroup(group);
         expenseService = new ExpenseService(groupService);
-        ana = new MemberModel("Ana");
-        ben = new MemberModel("Ben");
-        cai = new MemberModel("Cai");
-        members = Arrays.asList(ana, ben, cai);
+        claire = new MemberModel("Claire");
+        adam = new MemberModel("Adam");
+        francis = new MemberModel("Francis");
+        members = Arrays.asList(claire, adam, francis);
         members.forEach(group::addMember);
     }
 
     private ExpenseInput validInput(String amount, PaymentMethod paymentMethod, LocalDate date,
             List<MemberModel> sharedBy) {
-        return new ExpenseInput(amount, ana, paymentMethod, date, "Groceries", "No Frills run",
+        return new ExpenseInput(amount, claire, paymentMethod, date, "Groceries", "No Frills run",
                 sharedBy);
     }
 
@@ -98,5 +100,34 @@ class ExpenseValidatorTest {
         assertNull(result.messageFor(ExpenseField.CATEGORY));
         assertNull(result.messageFor(ExpenseField.SHARED_BY));
         assertEquals(0, expenseService.countFor(group));
+    }
+
+    @Test
+    @DisplayName("TC-075 Validation returns the amount and shares it already calculated")
+    void tc075_validationReturnsCalculatedAmountAndShares() {
+        ExpenseInput input = validInput("10.00", PaymentMethod.DEBIT,
+                LocalDate.of(2026, 10, 20), members);
+
+        ValidationResult result = new ExpenseValidator().validate(group, input);
+
+        assertTrue(result.isValid());
+        assertEquals(1000L, result.getCalculatedAmountCents().getAsLong());
+        assertEquals(Map.of(claire, 334L, adam, 333L, francis, 333L),
+                result.getCalculatedShares().get());
+    }
+
+    @Test
+    @DisplayName("TC-076 Invalid split does not return calculated shares")
+    void tc076_invalidSplitDoesNotReturnCalculatedShares() {
+        ExpenseInput input = new ExpenseInput("10.00", claire, PaymentMethod.DEBIT,
+                LocalDate.of(2026, 10, 20), "Groceries", "No Frills run", members,
+                SplitMethod.AMOUNT, Map.of(claire, "2", adam, "3", francis, "4"));
+
+        ValidationResult result = new ExpenseValidator().validate(group, input);
+
+        assertFalse(result.isValid());
+        assertEquals("Shares are $1.00 below the total",
+                result.messageFor(ExpenseField.SPLIT));
+        assertFalse(result.getCalculatedShares().isPresent());
     }
 }

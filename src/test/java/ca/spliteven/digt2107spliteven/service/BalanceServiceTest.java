@@ -22,17 +22,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BalanceServiceTest {
 
-    private MemberModel ana;
-    private MemberModel ben;
-    private MemberModel cai;
+    private MemberModel claire;
+    private MemberModel adam;
+    private MemberModel francis;
     private List<MemberModel> members;
 
     @BeforeEach
     void setUp() {
-        ana = new MemberModel("Ana");
-        ben = new MemberModel("Ben");
-        cai = new MemberModel("Cai");
-        members = Arrays.asList(ana, ben, cai);
+        claire = new MemberModel("Claire");
+        adam = new MemberModel("Adam");
+        francis = new MemberModel("Francis");
+        members = Arrays.asList(claire, adam, francis);
     }
 
     private ExpenseModel expense(MemberModel paidBy, long amountCents, MemberModel... sharedBy) {
@@ -53,55 +53,55 @@ class BalanceServiceTest {
     @Test
     @DisplayName("TC-016 Equal split, even amount")
     void tc016_equalSplit_evenAmount() {
-        ExpenseModel expense = expense(ana, 3000L, ana, ben, cai);
+        ExpenseModel expense = expense(claire, 3000L, claire, adam, francis);
 
-        assertEquals(1000L, expense.getShares().get(ana));
-        assertEquals(1000L, expense.getShares().get(ben));
-        assertEquals(1000L, expense.getShares().get(cai));
+        assertEquals(1000L, expense.getShares().get(claire));
+        assertEquals(1000L, expense.getShares().get(adam));
+        assertEquals(1000L, expense.getShares().get(francis));
     }
 
     @Test
     @DisplayName("TC-017 Equal split with a leftover cent")
     void tc017_equalSplit_leftoverCent() {
-        ExpenseModel expense = expense(ana, 1000L, ana, ben, cai);
+        ExpenseModel expense = expense(claire, 1000L, claire, adam, francis);
 
-        assertEquals(334L, expense.getShares().get(ana));
-        assertEquals(333L, expense.getShares().get(ben));
-        assertEquals(333L, expense.getShares().get(cai));
+        assertEquals(334L, expense.getShares().get(claire));
+        assertEquals(333L, expense.getShares().get(adam));
+        assertEquals(333L, expense.getShares().get(francis));
     }
 
     @Test
     @DisplayName("TC-018 Equal split with one sharer")
     void tc018_equalSplit_oneSharer() {
-        ExpenseModel expense = expense(ana, 1200L, ben);
+        ExpenseModel expense = expense(claire, 1200L, adam);
 
-        assertEquals(Collections.singletonMap(ben, 1200L), expense.getShares());
+        assertEquals(Collections.singletonMap(adam, 1200L), expense.getShares());
     }
 
     @Test
     @DisplayName("TC-023 Balance from one expense")
     void tc023_balanceFromOneExpense() {
         Map<MemberModel, Long> balances = calculate(members,
-                Collections.singletonList(expense(ana, 3000L, ana, ben, cai)));
+                Collections.singletonList(expense(claire, 3000L, claire, adam, francis)));
 
-        assertEquals(2000L, balances.get(ana));
-        assertEquals(-1000L, balances.get(ben));
-        assertEquals(-1000L, balances.get(cai));
+        assertEquals(2000L, balances.get(claire));
+        assertEquals(-1000L, balances.get(adam));
+        assertEquals(-1000L, balances.get(francis));
     }
 
     @Test
     @DisplayName("TC-024 Balances with several payers")
     void tc024_balancesWithSeveralPayers() {
         List<ExpenseModel> expenses = Arrays.asList(
-                expense(ana, 3000L, ana, ben, cai),
-                expense(ben, 5000L, ben, cai),
-                expense(cai, 1200L, ana, cai));
+                expense(claire, 3000L, claire, adam, francis),
+                expense(adam, 5000L, adam, francis),
+                expense(francis, 1200L, claire, francis));
 
         Map<MemberModel, Long> balances = calculate(members, expenses);
 
-        assertEquals(1400L, balances.get(ana));
-        assertEquals(1500L, balances.get(ben));
-        assertEquals(-2900L, balances.get(cai));
+        assertEquals(1400L, balances.get(claire));
+        assertEquals(1500L, balances.get(adam));
+        assertEquals(-2900L, balances.get(francis));
     }
 
     @Test
@@ -164,14 +164,14 @@ class BalanceServiceTest {
     @Test
     @DisplayName("A payment updates both balances")
     void paymentUpdatesBothBalances() {
-        List<ExpenseModel> expenses = Collections.singletonList(expense(ana, 3000L, ana, ben, cai));
-        PaymentModel payment = new PaymentModel(ben, ana, 400L, PaymentMethod.CASH);
+        List<ExpenseModel> expenses = Collections.singletonList(expense(claire, 3000L, claire, adam, francis));
+        PaymentModel payment = new PaymentModel(adam, claire, 400L, PaymentMethod.CASH);
 
         Map<MemberModel, Long> balances = BalanceService.calculate(
                 members, expenses, Collections.singletonList(payment));
 
-        assertEquals(1600L, balances.get(ana));
-        assertEquals(-600L, balances.get(ben));
-        assertEquals(-1000L, balances.get(cai));
+        assertEquals(1600L, balances.get(claire));
+        assertEquals(-600L, balances.get(adam));
+        assertEquals(-1000L, balances.get(francis));
     }
 }

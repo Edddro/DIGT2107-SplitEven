@@ -84,6 +84,39 @@ public class AppDataRepository {
         saveOrRollback(() -> payments.remove(payment));
     }
 
+    public void updatePayment(GroupModel group, PaymentModel original, PaymentModel replacement)
+            throws IOException {
+        requireKnownGroup(group);
+        List<PaymentModel> payments = appData.paymentsFor(group);
+        int index = payments.indexOf(Objects.requireNonNull(original));
+        if (index < 0) {
+            throw new IllegalArgumentException("Payment is not in this group");
+        }
+        payments.set(index, Objects.requireNonNull(replacement));
+        saveOrRollback(new Runnable() {
+            @Override
+            public void run() {
+                payments.set(index, original);
+            }
+        });
+    }
+
+    public void deletePayment(GroupModel group, PaymentModel payment) throws IOException {
+        requireKnownGroup(group);
+        List<PaymentModel> payments = appData.paymentsFor(group);
+        int index = payments.indexOf(Objects.requireNonNull(payment));
+        if (index < 0) {
+            throw new IllegalArgumentException("Payment is not in this group");
+        }
+        payments.remove(index);
+        saveOrRollback(new Runnable() {
+            @Override
+            public void run() {
+                payments.add(index, payment);
+            }
+        });
+    }
+
     private void saveOrRollback(Runnable rollback) throws IOException {
         if (storage == null) {
             return;

@@ -25,6 +25,7 @@ public class MainView implements Observer {
     private final Button editGroup = new Button("Edit Group");
     private final Button addExpense = new Button("Add Expense");
     private final Button settleUp = new Button("Settle Up");
+    private final Button paymentHistory = new Button("Payment History");
     private final ObservableList<GroupModel> groups = FXCollections.observableArrayList();
     private final ListView<GroupModel> listView = createListView(groups);
     private final VBox balances = new VBox(12);
@@ -39,6 +40,7 @@ public class MainView implements Observer {
                 editGroup,
                 addExpense,
                 settleUp,
+                paymentHistory,
                 new Button("Expense History"),
                 message);
 
@@ -47,6 +49,8 @@ public class MainView implements Observer {
         addExpense.disableProperty().bind(
                 listView.getSelectionModel().selectedItemProperty().isNull());
         settleUp.disableProperty().bind(
+                listView.getSelectionModel().selectedItemProperty().isNull());
+        paymentHistory.disableProperty().bind(
                 listView.getSelectionModel().selectedItemProperty().isNull());
         listView.setPlaceholder(new Label("No groups yet."));
         listView.getSelectionModel().selectedItemProperty().addListener(
@@ -94,6 +98,10 @@ public class MainView implements Observer {
 
     public Button getSettleUp() {
         return settleUp;
+    }
+
+    public Button getPaymentHistory() {
+        return paymentHistory;
     }
 
     public GroupModel getSelectedGroup() {

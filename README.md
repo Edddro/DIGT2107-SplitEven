@@ -26,6 +26,11 @@ fractional shares (ties follow the selected member order).
 The expense CSV stores each member's resulting share in cents. Older CSV files
 without share amounts still load as equal splits.
 
+Select a group and open Payment History to edit or delete a recorded payment.
+Edits follow the same validation as new payments, with the original payment
+excluded when calculating the amount owed. Deletion requires confirmation.
+Balances are recalculated after either change.
+
 ## Running tests
 
 Run the unit tests from the project directory with `sh mvnw clean test`. On

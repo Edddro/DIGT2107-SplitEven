@@ -2,6 +2,7 @@ package ca.spliteven.digt2107spliteven.service;
 
 import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.model.MemberModel;
+import ca.spliteven.digt2107spliteven.model.PaymentModel;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -16,12 +17,16 @@ public class PaymentValidator {
     }
 
     public PaymentValidation validate(GroupModel group, PaymentInput input) {
+        return validate(group, input, null);
+    }
+
+    PaymentValidation validate(GroupModel group, PaymentInput input, PaymentModel excluded) {
         List<PaymentError> errors = new ArrayList<>();
         boolean peopleOk = checkPeople(group, input, errors);
         checkPaymentMethod(input, errors);
         boolean amountOk = checkAmount(input, errors);
         if (peopleOk && amountOk) {
-            checkWithinDebt(group, input, errors);
+            checkWithinDebt(group, input, excluded, errors);
         }
         return new PaymentValidation(errors);
     }
@@ -99,9 +104,10 @@ public class PaymentValidator {
         return true;
     }
 
-    private void checkWithinDebt(GroupModel group, PaymentInput input, List<PaymentError> errors) {
+    private void checkWithinDebt(GroupModel group, PaymentInput input, PaymentModel excluded,
+            List<PaymentError> errors) {
         long cents = Money.parseToCents(input.getAmountText());
-        long maximum = balanceService.amountOwed(group, input.getPaidBy(), input.getPaidTo());
+        long maximum = balanceService.amountOwed(group, input.getPaidBy(), input.getPaidTo(), excluded);
         if (cents > maximum) {
             errors.add(new PaymentError(PaymentField.AMOUNT,
                     "Amount cannot be more than $" + Money.format(maximum)));

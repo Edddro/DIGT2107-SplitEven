@@ -28,12 +28,21 @@ public class BalanceService {
     }
 
     public long amountOwed(GroupModel group, MemberModel payer, MemberModel receiver) {
+        return amountOwed(group, payer, receiver, null);
+    }
+
+    long amountOwed(GroupModel group, MemberModel payer, MemberModel receiver, PaymentModel excluded) {
         Objects.requireNonNull(payer, "payer");
         Objects.requireNonNull(receiver, "receiver");
         if (payer.getId().equals(receiver.getId())) {
             return 0L;
         }
-        Map<MemberModel, Long> balances = balancesFor(group);
+        List<PaymentModel> payments = new java.util.ArrayList<>(expenseService.paymentsFor(group));
+        if (excluded != null) {
+            payments.remove(excluded);
+        }
+        Map<MemberModel, Long> balances = calculate(group.getMembers(),
+                expenseService.expensesFor(group), payments);
         long payerBalance = balanceOf(balances, payer);
         long receiverBalance = balanceOf(balances, receiver);
         if (payerBalance >= 0 || receiverBalance <= 0) {

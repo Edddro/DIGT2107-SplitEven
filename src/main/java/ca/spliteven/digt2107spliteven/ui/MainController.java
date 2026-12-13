@@ -48,6 +48,15 @@ public class MainController {
                 }
             }
         });
+        view.getPaymentHistory().setOnAction(new EventHandler<ActionEvent>() {
+            @Override
+            public void handle(ActionEvent event) {
+                final GroupModel group = view.getSelectedGroup();
+                if (group != null) {
+                    navigator.showPaymentHistory(group, null);
+                }
+            }
+        });
     }
 
 

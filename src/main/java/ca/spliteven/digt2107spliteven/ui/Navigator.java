@@ -5,6 +5,7 @@ import ca.spliteven.digt2107spliteven.service.BalanceService;
 import ca.spliteven.digt2107spliteven.service.ExpenseService;
 import ca.spliteven.digt2107spliteven.service.GroupService;
 import ca.spliteven.digt2107spliteven.service.PaymentService;
+import ca.spliteven.digt2107spliteven.service.SpendingSummaryService;
 import javafx.scene.layout.BorderPane;
 
 public class Navigator {
@@ -61,6 +62,12 @@ public class Navigator {
     public void showSettleUp(GroupModel group) {
         SettleUpView view = new SettleUpView(group);
         new SettleUpController(paymentService, view, this, group);
+        shell.setCenter(view.getRoot());
+    }
+
+    public void showSpendingSummary(GroupModel group) {
+        SpendingSummaryView view = new SpendingSummaryView(group);
+        new SpendingSummaryController(new SpendingSummaryService(expenseService), view, this, group);
         shell.setCenter(view.getRoot());
     }
 }

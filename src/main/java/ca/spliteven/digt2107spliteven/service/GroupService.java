@@ -75,6 +75,24 @@ public class GroupService {
         notifyObservers();
     }
 
+    void updateExpense(GroupModel group, ExpenseModel original, ExpenseModel replacement) {
+        try {
+            dataRepository.updateExpense(group, original, replacement);
+        } catch (IOException error) {
+            throw new UncheckedIOException("Could not save the edited expense", error);
+        }
+        notifyObservers();
+    }
+
+    void deleteExpense(GroupModel group, ExpenseModel expense) {
+        try {
+            dataRepository.removeExpense(group, expense);
+        } catch (IOException error) {
+            throw new UncheckedIOException("Could not delete expense", error);
+        }
+        notifyObservers();
+    }
+
     public void addPayment(GroupModel group, PaymentModel payment) {
         try {
             dataRepository.addPayment(group, payment);

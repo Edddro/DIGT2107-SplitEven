@@ -77,6 +77,35 @@ public class AppDataRepository {
         saveOrRollback(() -> expenses.remove(expense));
     }
 
+    /** Replaces one expense with an edited version (GE-004, FR-009). */
+    public void updateExpense(GroupModel group, ExpenseModel original, ExpenseModel replacement)
+            throws IOException {
+        requireKnownGroup(group);
+        Objects.requireNonNull(replacement, "replacement");
+        List<ExpenseModel> expenses = appData.expensesFor(group);
+        int index = indexOf(expenses, Objects.requireNonNull(original, "original"));
+        expenses.set(index, replacement);
+        saveOrRollback(() -> expenses.set(index, original));
+    }
+
+    /** Removes an expense from its group (GE-004, FR-009). */
+    public void removeExpense(GroupModel group, ExpenseModel expense) throws IOException {
+        requireKnownGroup(group);
+        List<ExpenseModel> expenses = appData.expensesFor(group);
+        int index = indexOf(expenses, Objects.requireNonNull(expense, "expense"));
+        ExpenseModel removed = expenses.remove(index);
+        saveOrRollback(() -> expenses.add(index, removed));
+    }
+
+    private int indexOf(List<ExpenseModel> expenses, ExpenseModel expense) {
+        for (int i = 0; i < expenses.size(); i++) {
+            if (expenses.get(i).getId().equals(expense.getId())) {
+                return i;
+            }
+        }
+        throw new IllegalArgumentException("Expense is not recorded against this group");
+    }
+
     public void addPayment(GroupModel group, PaymentModel payment) throws IOException {
         requireKnownGroup(group);
         List<PaymentModel> payments = appData.paymentsFor(group);

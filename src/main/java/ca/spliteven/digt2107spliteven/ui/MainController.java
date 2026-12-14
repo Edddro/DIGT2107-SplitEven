@@ -37,6 +37,13 @@ public class MainController {
                 navigator.showSettleUp(group);
             }
         });
+
+        view.getExpenseHistory().setOnAction(event -> {
+            final GroupModel group = view.getSelectedGroup();
+            if (group != null) {
+                navigator.showExpenseHistory(group);
+            }
+        });
     }
 
 

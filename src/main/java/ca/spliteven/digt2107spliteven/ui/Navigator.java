@@ -63,4 +63,10 @@ public class Navigator {
         new SettleUpController(paymentService, view, this, group);
         shell.setCenter(view.getRoot());
     }
+
+    public void showExpenseHistory(GroupModel group) {
+        ExpenseHistoryView view = new ExpenseHistoryView(group);
+        new ExpenseHistoryController(expenseService, view, this, group);
+        shell.setCenter(view.getRoot());
+    }
 }

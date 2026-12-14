@@ -9,7 +9,6 @@ import ca.spliteven.digt2107spliteven.storage.CsvStorage;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.api.function.Executable;
 
 import java.math.BigInteger;
 import java.nio.file.Path;
@@ -51,7 +50,7 @@ class SpendingSummaryServiceTest {
         GroupService reloaded = new GroupService(new CsvStorage(directory));
         GroupModel loaded = reloaded.getGroups().get(0);
         SpendingSummaryService.Summary summary = new SpendingSummaryService(new ExpenseService(reloaded))
-                .summarize(loaded, LocalDate.parse("2026-11-01"), LocalDate.parse("2026-11-30"));
+                .summarize(loaded, LocalDate.parse("2026-11-01"), LocalDate.parse("2026-11-30")).getSummary();
         assertEquals(BigInteger.valueOf(8700), summary.getTotalCents());
         assertEquals(Map.of("Groceries", BigInteger.valueOf(7500), "Transport", BigInteger.valueOf(1200)),
                 summary.getCategoryCents());
@@ -75,12 +74,12 @@ class SpendingSummaryServiceTest {
         add(groups, group, 2, "2026-01-01", "Food", claire, List.of(claire), null);
         SpendingSummaryService service = new SpendingSummaryService(new ExpenseService(groups));
         LocalDate day = LocalDate.parse("2026-01-01");
-        SpendingSummaryService.Summary summary = service.summarize(group, day, day);
+        SpendingSummaryService.Summary summary = service.summarize(group, day, day).getSummary();
         assertEquals(BigInteger.valueOf(Long.MAX_VALUE).add(BigInteger.TWO), summary.getTotalCents());
         assertEquals(summary.getTotalCents(), summary.getCategoryCents().get("Food"));
         assertEquals(BigInteger.valueOf(3), summary.getMemberCents().get(claire));
         assertEquals(BigInteger.valueOf(Long.MAX_VALUE - 1), summary.getMemberCents().get(adam));
-        SpendingSummaryService.Summary empty = service.summarize(group, day.plusDays(1), day.plusDays(1));
+        SpendingSummaryService.Summary empty = service.summarize(group, day.plusDays(1), day.plusDays(1)).getSummary();
         assertEquals(BigInteger.ZERO, empty.getTotalCents());
         assertTrue(empty.getCategoryCents().isEmpty());
         assertEquals(Map.of(claire, BigInteger.ZERO, adam, BigInteger.ZERO), empty.getMemberCents());
@@ -92,12 +91,9 @@ class SpendingSummaryServiceTest {
         SpendingSummaryService service = new SpendingSummaryService(new ExpenseService(new GroupService()));
         GroupModel group = new GroupModel("Home");
         LocalDate day = LocalDate.parse("2026-01-01");
-        assertThrows(IllegalArgumentException.class, new Executable() {
-            @Override
-            public void execute() {
-                service.summarize(group, day, day.minusDays(1));
-            }
-        });
+        SpendingSummaryService.SummaryResult result = service.summarize(group, day, day.minusDays(1));
+        assertFalse(result.isValid());
+        assertEquals("End date must be on or after start date.", result.getErrorMessage());
     }
 
     @Test
@@ -106,18 +102,15 @@ class SpendingSummaryServiceTest {
         SpendingSummaryService service = new SpendingSummaryService(new ExpenseService(new GroupService()));
         GroupModel group = new GroupModel("Home");
         LocalDate day = LocalDate.parse("2026-01-01");
-        assertThrows(IllegalArgumentException.class, new Executable() {
-            @Override
-            public void execute() {
-                service.summarize(group, null, day);
-            }
-        });
-        assertThrows(IllegalArgumentException.class, new Executable() {
-            @Override
-            public void execute() {
-                service.summarize(group, day, null);
-            }
-        });
+        SpendingSummaryService.SummaryResult missingStart = service.summarize(group, null, day);
+        SpendingSummaryService.SummaryResult missingEnd = service.summarize(group, day, null);
+        SpendingSummaryService.SummaryResult missingBoth = service.summarize(group, null, null);
+        assertFalse(missingStart.isValid());
+        assertFalse(missingEnd.isValid());
+        assertFalse(missingBoth.isValid());
+        assertEquals("Choose both a start and an end date.", missingStart.getErrorMessage());
+        assertEquals(missingStart.getErrorMessage(), missingEnd.getErrorMessage());
+        assertEquals(missingStart.getErrorMessage(), missingBoth.getErrorMessage());
     }
 
     private static void add(GroupService groups, GroupModel group, long amount, String date,

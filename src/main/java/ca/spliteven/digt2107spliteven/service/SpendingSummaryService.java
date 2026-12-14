@@ -19,13 +19,13 @@ public class SpendingSummaryService {
         this.expenses = Objects.requireNonNull(expenses);
     }
 
-    public Summary summarize(GroupModel group, LocalDate start, LocalDate end) {
+    public SummaryResult summarize(GroupModel group, LocalDate start, LocalDate end) {
         Objects.requireNonNull(group, "group");
         if (start == null || end == null) {
-            throw new IllegalArgumentException("Choose both a start and an end date.");
+            return new SummaryResult(null, "Choose both a start and an end date.");
         }
         if (end.isBefore(start)) {
-            throw new IllegalArgumentException("End date must be on or after start date.");
+            return new SummaryResult(null, "End date must be on or after start date.");
         }
 
         Map<String, BigInteger> categories = new LinkedHashMap<>();
@@ -48,7 +48,32 @@ public class SpendingSummaryService {
                 members.put(member, members.getOrDefault(member, BigInteger.ZERO).add(value));
             }
         }
-        return new Summary(total, categories, members);
+        return new SummaryResult(new Summary(total, categories, members), null);
+    }
+
+    public static final class SummaryResult {
+        private final Summary summary;
+        private final String errorMessage;
+
+        private SummaryResult(Summary summary, String errorMessage) {
+            this.summary = summary;
+            this.errorMessage = errorMessage;
+        }
+
+        public boolean isValid() {
+            return errorMessage == null;
+        }
+
+        public String getErrorMessage() {
+            return errorMessage;
+        }
+
+        public Summary getSummary() {
+            if (!isValid()) {
+                throw new IllegalStateException("Cannot get an invalid summary.");
+            }
+            return summary;
+        }
     }
 
     public static final class Summary {

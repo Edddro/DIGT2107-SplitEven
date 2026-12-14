@@ -92,7 +92,7 @@ class SpendingSummaryFormTest {
                     Button show = (Button) actions.getItems().get(0);
                     Button back = (Button) actions.getItems().get(1);
                     show.fire();
-                    assertFalse(error.getText().isEmpty());
+                    assertEquals("Choose both a start and an end date.", error.getText());
                     start.setValue(LocalDate.parse("2026-11-01"));
                     end.setValue(LocalDate.parse("2026-11-01"));
                     show.fire();
@@ -108,7 +108,7 @@ class SpendingSummaryFormTest {
                     end.setValue(LocalDate.parse("2026-10-31"));
                     assertTrue(results.getChildren().isEmpty());
                     show.fire();
-                    assertFalse(error.getText().isEmpty());
+                    assertEquals("End date must be on or after start date.", error.getText());
                     assertTrue(results.getChildren().isEmpty());
                     back.fire();
                     assertSame(main, shell.getCenter());

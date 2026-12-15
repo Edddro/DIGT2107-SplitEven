@@ -2,6 +2,7 @@ package ca.spliteven.digt2107spliteven.service;
 
 import ca.spliteven.digt2107spliteven.model.MemberModel;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -19,23 +20,24 @@ public final class DebtCalculator {
         final List<MemberModel> order = new ArrayList<>(balances.keySet());
         final List<Position> owing = new ArrayList<>();
         final List<Position> owed = new ArrayList<>();
-        long total = 0L;
+        // BigInteger, so very large balances cannot overflow the total or a negated balance.
+        BigInteger total = BigInteger.ZERO;
         for (Map.Entry<MemberModel, Long> entry : balances.entrySet()) {
-            final long cents = entry.getValue();
-            total = Math.addExact(total, cents);
-            if (cents < 0) {
-                owing.add(new Position(entry.getKey(), -cents));
-            } else if (cents > 0) {
+            final BigInteger cents = BigInteger.valueOf(entry.getValue());
+            total = total.add(cents);
+            if (cents.signum() < 0) {
+                owing.add(new Position(entry.getKey(), cents.negate()));
+            } else if (cents.signum() > 0) {
                 owed.add(new Position(entry.getKey(), cents));
             }
         }
-        if (total != 0L) {
+        if (total.signum() != 0) {
             throw new IllegalArgumentException(
                     "Balances must add up to zero, but they add up to " + total + " cents");
         }
 
         final Comparator<Position> largestFirst =
-                Comparator.comparingLong((Position position) -> position.remaining).reversed();
+                Comparator.comparing((Position position) -> position.remaining).reversed();
         owing.sort(largestFirst);
         owed.sort(largestFirst);
 
@@ -45,14 +47,15 @@ public final class DebtCalculator {
         while (payer < owing.size() && receiver < owed.size()) {
             final Position from = owing.get(payer);
             final Position to = owed.get(receiver);
-            final long amount = Math.min(from.remaining, to.remaining);
-            debts.add(new Debt(from.member, to.member, amount));
-            from.remaining -= amount;
-            to.remaining -= amount;
-            if (from.remaining == 0) {
+            // Never more than one member's balance, so it always fits back in a long.
+            final BigInteger amount = from.remaining.min(to.remaining);
+            debts.add(new Debt(from.member, to.member, amount.longValueExact()));
+            from.remaining = from.remaining.subtract(amount);
+            to.remaining = to.remaining.subtract(amount);
+            if (from.remaining.signum() == 0) {
                 payer++;
             }
-            if (to.remaining == 0) {
+            if (to.remaining.signum() == 0) {
                 receiver++;
             }
         }
@@ -65,9 +68,9 @@ public final class DebtCalculator {
 
     private static final class Position {
         private final MemberModel member;
-        private long remaining;
+        private BigInteger remaining;
 
-        private Position(MemberModel member, long remaining) {
+        private Position(MemberModel member, BigInteger remaining) {
             this.member = member;
             this.remaining = remaining;
         }

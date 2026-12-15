@@ -173,4 +173,42 @@ class DebtCalculatorTest {
 
         assertThrows(IllegalArgumentException.class, () -> DebtCalculator.debtsFor(broken));
     }
+
+    @Test
+    @DisplayName("Very large balances that add up to zero do not overflow")
+    void veryLargeBalancesDoNotOverflow() {
+        MemberModel diana = new MemberModel("Diana");
+        Map<MemberModel, Long> balances = new LinkedHashMap<>();
+        balances.put(adam, Long.MAX_VALUE);
+        balances.put(claire, Long.MAX_VALUE);
+        balances.put(francis, -Long.MAX_VALUE);
+        balances.put(diana, -Long.MAX_VALUE);
+
+        List<Debt> debts = DebtCalculator.debtsFor(balances);
+
+        assertEquals(2, debts.size());
+        for (Debt debt : debts) {
+            assertEquals(Long.MAX_VALUE, debt.getAmountCents());
+        }
+        for (long left : afterPaying(balances, debts).values()) {
+            assertEquals(0L, left, "paying every debt should bring every balance to $0.00");
+        }
+    }
+
+    @Test
+    @DisplayName("The most negative balance a long can hold is still paid in full")
+    void mostNegativeBalanceIsPaidInFull() {
+        Map<MemberModel, Long> balances = new LinkedHashMap<>();
+        balances.put(adam, Long.MAX_VALUE);
+        balances.put(claire, Long.MIN_VALUE);
+        balances.put(francis, 1L);
+
+        List<Debt> debts = DebtCalculator.debtsFor(balances);
+
+        assertEquals(2, debts.size());
+        assertEquals(claire, debts.get(0).getFrom());
+        assertEquals(adam, debts.get(0).getTo());
+        assertEquals(Long.MAX_VALUE, debts.get(0).getAmountCents());
+        assertEquals("Claire owes Francis $0.01", debts.get(1).describe());
+    }
 }

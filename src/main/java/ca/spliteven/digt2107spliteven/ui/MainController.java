@@ -44,6 +44,13 @@ public class MainController {
                 navigator.saveBalanceSummary(group);
             }
         });
+
+        view.getSummary().setOnAction(event -> {
+            final GroupModel group = view.getSelectedGroup();
+            if (group != null) {
+                navigator.showSpendingSummary(group);
+            }
+        });
     }
 
 

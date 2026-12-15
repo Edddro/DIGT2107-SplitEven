@@ -6,6 +6,7 @@ import ca.spliteven.digt2107spliteven.service.BalanceSummaryService;
 import ca.spliteven.digt2107spliteven.service.ExpenseService;
 import ca.spliteven.digt2107spliteven.service.GroupService;
 import ca.spliteven.digt2107spliteven.service.PaymentService;
+import ca.spliteven.digt2107spliteven.service.SpendingSummaryService;
 import javafx.scene.layout.BorderPane;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
@@ -93,6 +94,12 @@ public class Navigator {
             return;
         }
         showMain("Summary saved to " + chosen.getAbsolutePath());
+    }
+
+    public void showSpendingSummary(GroupModel group) {
+        SpendingSummaryView view = new SpendingSummaryView(group);
+        new SpendingSummaryController(new SpendingSummaryService(expenseService), view, this, group);
+        shell.setCenter(view.getRoot());
     }
 
     private static String summaryFileName(GroupModel group) {

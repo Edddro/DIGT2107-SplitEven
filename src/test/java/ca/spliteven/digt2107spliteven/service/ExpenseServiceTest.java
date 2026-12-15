@@ -226,4 +226,26 @@ class ExpenseServiceTest {
         assertFalse(result.isValid());
         assertEquals(0, expenseService.countFor(group));
     }
+
+    @Test
+    @DisplayName("An expense amount with commas is saved at the same value")
+    void expenseAmountWithCommasIsSaved() {
+        ValidationResult result = expenseService.add(group,
+                standardExpense("1,200.00", "Rent", members));
+
+        assertTrue(result.isValid());
+        assertEquals(120000L, expenseService.expensesFor(group).get(0).getAmountCents());
+    }
+
+    @Test
+    @DisplayName("An expense amount with misplaced commas is refused")
+    void expenseAmountWithMisplacedCommasIsRefused() {
+        ValidationResult result = expenseService.add(group,
+                standardExpense("12,00.00", "Rent", members));
+
+        assertFalse(result.isValid());
+        assertEquals("Put commas between groups of three digits, like 1,000.00",
+                result.messageFor(ExpenseField.AMOUNT));
+        assertEquals(0, expenseService.countFor(group));
+    }
 }

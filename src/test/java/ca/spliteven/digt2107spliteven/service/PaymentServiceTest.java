@@ -317,4 +317,26 @@ class PaymentServiceTest {
         }
         throw new AssertionError("missing member " + name);
     }
+
+    @Test
+    @DisplayName("A payment amount with commas is saved, and misplaced commas are refused")
+    void paymentAmountsWithCommas() {
+        ExpenseInput rent = new ExpenseInput("3,000.00", ana, PaymentMethod.DEBIT,
+                LocalDate.of(2026, 12, 1), "Rent", "", Arrays.asList(ana, ben, cai));
+        assertTrue(expenseService.add(group, rent).isValid());
+
+        PaymentValidation misplaced = paymentService.add(group,
+                payment(ben, ana, PaymentMethod.CASH, "1,0000"));
+        assertEquals("Put commas between groups of three digits, like 1,000.00",
+                misplaced.messageFor(PaymentField.AMOUNT));
+        assertEquals(0, groupService.getPayments(group).size());
+
+        PaymentValidation tooMuch = paymentService.add(group,
+                payment(ben, ana, PaymentMethod.CASH, "1,000.01"));
+        assertEquals("Amount cannot be more than $1,000.00", tooMuch.messageFor(PaymentField.AMOUNT));
+
+        assertTrue(paymentService.add(group,
+                payment(ben, ana, PaymentMethod.CASH, "1,000.00")).isValid());
+        assertEquals(100000L, groupService.getPayments(group).get(0).getAmountCents());
+    }
 }

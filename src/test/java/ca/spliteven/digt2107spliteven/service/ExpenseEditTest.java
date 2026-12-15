@@ -4,12 +4,16 @@ import ca.spliteven.digt2107spliteven.model.ExpenseModel;
 import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.model.MemberModel;
 import ca.spliteven.digt2107spliteven.model.PaymentMethod;
+import ca.spliteven.digt2107spliteven.storage.AppData;
 import ca.spliteven.digt2107spliteven.storage.CsvStorage;
+import ca.spliteven.digt2107spliteven.storage.Storage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -18,6 +22,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Tests editing and deleting an expense (GE-004, FR-009). */
@@ -146,5 +151,47 @@ class ExpenseEditTest {
 
         assertEquals(Map.of(claire, 1000L, adam, 1500L, francis, 500L), onlyExpense().getShares());
         assertEquals(Map.of(claire, 2000L, adam, -1500L, francis, -500L), balances());
+    }
+
+    @Test
+    @DisplayName("A failed save restores the expense that was replaced, not the caller's copy")
+    void failedSaveRestoresTheExpenseActuallyReplaced() throws Exception {
+        final FailingStorage storage = new FailingStorage();
+        final GroupService service = new GroupService(storage);
+        final ExpenseService expenses = new ExpenseService(service);
+        final GroupModel flat = new GroupModel("Apartment 4B");
+        service.addGroup(flat);
+        for (MemberModel member : members) {
+            service.addMember(flat, member);
+        }
+        assertTrue(expenses.add(flat, expenseOf("30.00")).isValid());
+        final ExpenseModel stale = expenses.expensesFor(flat).get(0);
+        assertTrue(expenses.update(flat, stale, expenseOf("60.00")).isValid());
+
+        storage.failNextSave = true;
+        assertThrows(UncheckedIOException.class,
+                () -> expenses.update(flat, stale, expenseOf("90.00")));
+
+        final List<ExpenseModel> after = expenses.expensesFor(flat);
+        assertEquals(1, after.size());
+        assertEquals(6000L, after.get(0).getAmountCents(),
+                "the $60.00 edit should come back, not the stale $30.00 copy");
+    }
+
+    /** Loads nothing and refuses to save when told to, so rollback can be checked. */
+    private static class FailingStorage implements Storage {
+        boolean failNextSave;
+
+        @Override
+        public AppData load() {
+            return AppData.empty();
+        }
+
+        @Override
+        public void save(AppData appData) throws IOException {
+            if (failNextSave) {
+                throw new IOException("disk full");
+            }
+        }
     }
 }

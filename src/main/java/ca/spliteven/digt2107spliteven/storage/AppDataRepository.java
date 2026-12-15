@@ -84,8 +84,8 @@ public class AppDataRepository {
         Objects.requireNonNull(replacement, "replacement");
         List<ExpenseModel> expenses = appData.expensesFor(group);
         int index = indexOf(expenses, Objects.requireNonNull(original, "original"));
-        expenses.set(index, replacement);
-        saveOrRollback(() -> expenses.set(index, original));
+        ExpenseModel replaced = expenses.set(index, replacement);
+        saveOrRollback(() -> expenses.set(index, replaced));
     }
 
     /** Removes an expense from its group (GE-004, FR-009). */

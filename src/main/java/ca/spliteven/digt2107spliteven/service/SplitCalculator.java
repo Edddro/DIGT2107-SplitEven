@@ -48,8 +48,7 @@ public final class SplitCalculator {
             }
             BigInteger difference = BigInteger.valueOf(total).subtract(sum);
             if (difference.signum() != 0) {
-                String amount = new BigDecimal(difference.abs(), 2).toPlainString();
-                throw new IllegalArgumentException("Shares are $" + amount
+                throw new IllegalArgumentException("Shares are $" + Money.format(difference.abs())
                         + (difference.signum() > 0 ? " below" : " above") + " the total");
             }
             return shares;

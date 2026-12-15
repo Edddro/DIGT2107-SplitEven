@@ -2,6 +2,7 @@ package ca.spliteven.digt2107spliteven.ui;
 
 import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.model.MemberModel;
+import ca.spliteven.digt2107spliteven.service.Money;
 import ca.spliteven.digt2107spliteven.service.SpendingSummaryService.Summary;
 import ca.spliteven.digt2107spliteven.service.SpendingSummaryService.SummaryResult;
 import javafx.beans.value.ChangeListener;
@@ -16,7 +17,6 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 
-import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.LocalDate;
 import java.util.Map;
@@ -99,7 +99,7 @@ public class SpendingSummaryView {
     }
 
     private static String format(BigInteger cents) {
-        return new BigDecimal(cents, 2).toPlainString();
+        return Money.format(cents);
     }
 
     DatePicker getStart() { return start; }

@@ -77,7 +77,7 @@ public class AddExpenseView {
         title.setFont(Font.font(18));
         title.setPadding(new Insets(12, 12, 0, 12));
 
-        paidByBox.setItems(FXCollections.observableArrayList(group.getMembers()));
+        paidByBox.setItems(FXCollections.observableArrayList(group.getActiveMembers()));
         paymentMethodBox.setItems(FXCollections.observableArrayList(PaymentMethod.values()));
         categoryBox.setItems(FXCollections.observableArrayList(CATEGORIES));
         splitMethodBox.setItems(FXCollections.observableArrayList(SplitMethod.values()));
@@ -155,7 +155,7 @@ public class AddExpenseView {
     /** A tick box per member, because an expense can be shared by any of them. */
     private Node sharedByControl() {
         final VBox box = new VBox(2);
-        for (MemberModel member : group.getMembers()) {
+        for (MemberModel member : group.getActiveMembers()) {
             final CheckBox checkBox = new CheckBox(member.getName());
             checkBox.setUserData(member);
             checkBox.setSelected(true);

@@ -77,7 +77,7 @@ public class MainView implements Observer {
                         setText(null);
                     } else {
                         setText(groupModel.getName()
-                                + "  (" + groupModel.getMembers().size() + " members)");
+                                + "  (" + groupModel.getActiveMembers().size() + " members)");
                     }
                 }
         });
@@ -133,7 +133,7 @@ public class MainView implements Observer {
         return root;
     }
 
-    /** Lists each member of the selected group as owed, owing or settled. */
+    /** Lists each current member of the selected group as owed, owing or settled. */
     private void showBalances() {
         balances.getChildren().clear();
         final GroupModel selected = getSelectedGroup();
@@ -145,6 +145,10 @@ public class MainView implements Observer {
         boolean allSettled = true;
         final Map<MemberModel, Long> balancesByMember = balanceService.balancesFor(selected);
         for (Map.Entry<MemberModel, Long> entry : balancesByMember.entrySet()) {
+            if (entry.getKey().isRemoved()) {
+                // Only settled members can be removed, so hiding them leaves the totals unchanged.
+                continue;
+            }
             final String name = entry.getKey().getName();
             final long cents = entry.getValue();
             final Label line;

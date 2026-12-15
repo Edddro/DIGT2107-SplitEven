@@ -248,4 +248,28 @@ class ExpenseServiceTest {
                 result.messageFor(ExpenseField.AMOUNT));
         assertEquals(0, expenseService.countFor(group));
     }
+
+    @Test
+    @DisplayName("An expense of exactly $1,000,000.00 is allowed")
+    void expenseAtTheMaximumIsSaved() {
+        ValidationResult result = expenseService.add(group,
+                standardExpense("1,000,000.00", "Rent", members));
+
+        assertTrue(result.isValid());
+        assertEquals(100000000L, expenseService.expensesFor(group).get(0).getAmountCents());
+    }
+
+    @Test
+    @DisplayName("An expense over $1,000,000.00 is refused, however large")
+    void expenseOverTheMaximumIsRefused() {
+        for (String amount : Arrays.asList("1,000,000.01", "99999999999999999999")) {
+            ValidationResult result = expenseService.add(group,
+                    standardExpense(amount, "Rent", members));
+
+            assertFalse(result.isValid(), amount + " should be refused");
+            assertEquals("Amount cannot be more than $1,000,000.00",
+                    result.messageFor(ExpenseField.AMOUNT));
+        }
+        assertEquals(0, expenseService.countFor(group));
+    }
 }

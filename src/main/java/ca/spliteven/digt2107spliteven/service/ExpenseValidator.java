@@ -84,7 +84,11 @@ public class ExpenseValidator {
         try {
             cents = Money.parseToCents(amountText);
         } catch (ArithmeticException tooBig) {
-            errors.add(new ValidationError(ExpenseField.AMOUNT, "That amount is too large."));
+            cents = Long.MAX_VALUE;   // too big for a long, so certainly over the maximum
+        }
+        if (cents > Money.MAX_AMOUNT_CENTS) {
+            errors.add(new ValidationError(ExpenseField.AMOUNT,
+                    "Amount cannot be more than $" + Money.format(Money.MAX_AMOUNT_CENTS)));
             return;
         }
         if (cents <= 0) {

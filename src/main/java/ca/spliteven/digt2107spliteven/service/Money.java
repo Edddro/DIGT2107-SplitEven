@@ -21,6 +21,12 @@ public final class Money {
     private static final Pattern NEGATIVE = Pattern.compile("^-" + WHOLE + "(\\.\\d{1,2})?$");
     private static final Pattern TOO_MANY_DECIMALS = Pattern.compile("^" + WHOLE + "\\.\\d{3,}$");
 
+    /**
+     * The largest amount one expense or payment can be: $1,000,000.00. Keeps every
+     * balance far from the limit of a long, so sums of balances cannot wrap around.
+     */
+    public static final long MAX_AMOUNT_CENTS = 100_000_000L;
+
     private Money() {
     }
 

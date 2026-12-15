@@ -339,4 +339,29 @@ class PaymentServiceTest {
                 payment(ben, ana, PaymentMethod.CASH, "1,000.00")).isValid());
         assertEquals(100000L, groupService.getPayments(group).get(0).getAmountCents());
     }
+
+    @Test
+    @DisplayName("A payment of exactly $1,000,000.00 is allowed")
+    void paymentAtTheMaximumIsSaved() {
+        ExpenseInput loan = new ExpenseInput("1,000,000.00", ana, PaymentMethod.DEBIT,
+                LocalDate.of(2026, 12, 1), "Loan", "", Arrays.asList(ben));
+        assertTrue(expenseService.add(group, loan).isValid());
+
+        assertTrue(paymentService.add(group,
+                payment(ben, ana, PaymentMethod.E_TRANSFER, "1,000,000.00")).isValid());
+        assertEquals(100000000L, groupService.getPayments(group).get(0).getAmountCents());
+    }
+
+    @Test
+    @DisplayName("A payment over $1,000,000.00 is refused, however large")
+    void paymentOverTheMaximumIsRefused() {
+        for (String amount : Arrays.asList("1,000,000.01", "99999999999999999999")) {
+            PaymentValidation result = paymentService.add(group,
+                    payment(ben, ana, PaymentMethod.CASH, amount));
+
+            assertEquals("Amount cannot be more than $1,000,000.00",
+                    result.messageFor(PaymentField.AMOUNT), amount + " should be refused");
+        }
+        assertEquals(0, groupService.getPayments(group).size());
+    }
 }

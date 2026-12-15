@@ -87,7 +87,11 @@ public class PaymentValidator {
         try {
             cents = Money.parseToCents(amountText);
         } catch (ArithmeticException tooBig) {
-            errors.add(new PaymentError(PaymentField.AMOUNT, "That amount is too large."));
+            cents = Long.MAX_VALUE;   // too big for a long, so certainly over the maximum
+        }
+        if (cents > Money.MAX_AMOUNT_CENTS) {
+            errors.add(new PaymentError(PaymentField.AMOUNT,
+                    "Amount cannot be more than $" + Money.format(Money.MAX_AMOUNT_CENTS)));
             return false;
         }
         if (cents <= 0) {

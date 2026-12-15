@@ -15,6 +15,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ToolBar;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
@@ -67,7 +68,11 @@ public class MainView implements Observer {
         this.root = root;
         root.setTop(toolBar);
         root.setCenter(listView);
-        root.setBottom(new VBox(balances, whoOwesWhom));
+        // Scrolls once a big group's balances and debts no longer fit under the group list.
+        final ScrollPane balancesScroll = new ScrollPane(new VBox(balances, whoOwesWhom));
+        balancesScroll.setFitToWidth(true);
+        balancesScroll.setPrefViewportHeight(220);
+        root.setBottom(balancesScroll);
     }
 
     private static ListView<GroupModel> createListView(ObservableList<GroupModel> groups) {

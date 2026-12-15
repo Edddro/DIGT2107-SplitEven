@@ -37,6 +37,13 @@ public class MainController {
                 navigator.showSettleUp(group);
             }
         });
+
+        view.getSaveSummary().setOnAction(event -> {
+            final GroupModel group = view.getSelectedGroup();
+            if (group != null) {
+                navigator.saveBalanceSummary(group);
+            }
+        });
     }
 
 

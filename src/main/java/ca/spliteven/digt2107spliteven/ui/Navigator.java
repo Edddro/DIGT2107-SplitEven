@@ -2,16 +2,24 @@ package ca.spliteven.digt2107spliteven.ui;
 
 import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.service.BalanceService;
+import ca.spliteven.digt2107spliteven.service.BalanceSummaryService;
 import ca.spliteven.digt2107spliteven.service.ExpenseService;
 import ca.spliteven.digt2107spliteven.service.GroupService;
 import ca.spliteven.digt2107spliteven.service.PaymentService;
 import javafx.scene.layout.BorderPane;
+import javafx.stage.FileChooser;
+import javafx.stage.Window;
+
+import java.io.File;
+import java.io.IOException;
+import java.time.LocalDate;
 
 public class Navigator {
     private final BorderPane shell;
     private final GroupService service;
     private final ExpenseService expenseService;
     private final BalanceService balanceService;
+    private final BalanceSummaryService balanceSummary;
     private final PaymentService paymentService;
     private final MainView mainView;
 
@@ -20,6 +28,7 @@ public class Navigator {
         this.service = service;
         this.expenseService = expenseService;
         this.balanceService = new BalanceService(expenseService);
+        this.balanceSummary = new BalanceSummaryService(balanceService);
         this.paymentService = new PaymentService(service, balanceService);
         this.mainView = new MainView(balanceService);
         service.addObserver(mainView);
@@ -62,5 +71,36 @@ public class Navigator {
         SettleUpView view = new SettleUpView(group);
         new SettleUpController(paymentService, view, this, group);
         shell.setCenter(view.getRoot());
+    }
+
+    public void saveBalanceSummary(GroupModel group) {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Save Summary");
+        chooser.setInitialFileName(summaryFileName(group));
+        chooser.getExtensionFilters().add(
+                new FileChooser.ExtensionFilter("Text files", "*.txt"));
+        Window owner = shell.getScene() == null ? null : shell.getScene().getWindow();
+        File chosen = chooser.showSaveDialog(owner);
+        try {
+            if (!balanceSummary.save(group, LocalDate.now(),
+                    chosen == null ? null : chosen.toPath())) {
+                return;
+            }
+        } catch (IOException error) {
+            mainView.update(service);
+            mainView.showProblem("Could not save summary: " + error.getMessage());
+            shell.setCenter(mainView.getRoot());
+            return;
+        }
+        showMain("Summary saved to " + chosen.getAbsolutePath());
+    }
+
+    private static String summaryFileName(GroupModel group) {
+        String name = group.getName().trim().replaceAll("[\\\\/:*?\"<>|\\r\\n]", " ");
+        name = name.replaceAll(" +", " ").trim();
+        if (name.isEmpty()) {
+            name = "balances";
+        }
+        return name + " balances.txt";
     }
 }

@@ -25,6 +25,7 @@ public class MainView implements Observer {
     private final Button editGroup = new Button("Edit Group");
     private final Button addExpense = new Button("Add Expense");
     private final Button settleUp = new Button("Settle Up");
+    private final Button saveSummary = new Button("Save Summary");
     private final ObservableList<GroupModel> groups = FXCollections.observableArrayList();
     private final ListView<GroupModel> listView = createListView(groups);
     private final VBox balances = new VBox(12);
@@ -39,6 +40,7 @@ public class MainView implements Observer {
                 editGroup,
                 addExpense,
                 settleUp,
+                saveSummary,
                 new Button("Expense History"),
                 message);
 
@@ -47,6 +49,8 @@ public class MainView implements Observer {
         addExpense.disableProperty().bind(
                 listView.getSelectionModel().selectedItemProperty().isNull());
         settleUp.disableProperty().bind(
+                listView.getSelectionModel().selectedItemProperty().isNull());
+        saveSummary.disableProperty().bind(
                 listView.getSelectionModel().selectedItemProperty().isNull());
         listView.setPlaceholder(new Label("No groups yet."));
         listView.getSelectionModel().selectedItemProperty().addListener(
@@ -96,12 +100,21 @@ public class MainView implements Observer {
         return settleUp;
     }
 
+    public Button getSaveSummary() {
+        return saveSummary;
+    }
+
     public GroupModel getSelectedGroup() {
         return listView.getSelectionModel().getSelectedItem();
     }
 
     public void showConfirmation(String text) {
         message.setStyle("-fx-text-fill: #1b6b32;");
+        message.setText(text);
+    }
+
+    public void showProblem(String text) {
+        message.setStyle("-fx-text-fill: #b3261e;");
         message.setText(text);
     }
 

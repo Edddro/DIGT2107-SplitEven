@@ -22,10 +22,11 @@ public class SpendingSummaryService {
     public SummaryResult summarize(GroupModel group, LocalDate start, LocalDate end) {
         Objects.requireNonNull(group, "group");
         if (start == null || end == null) {
-            return new SummaryResult(null, "Choose both a start and an end date.");
+            return new SummaryResult(null, start == null ? "Choose a start date." : null,
+                    end == null ? "Choose an end date." : null);
         }
         if (end.isBefore(start)) {
-            return new SummaryResult(null, "End date must be on or after start date.");
+            return new SummaryResult(null, null, "End date must be on or after start date.");
         }
 
         Map<String, BigInteger> categories = new LinkedHashMap<>();
@@ -48,24 +49,30 @@ public class SpendingSummaryService {
                 members.put(member, members.getOrDefault(member, BigInteger.ZERO).add(value));
             }
         }
-        return new SummaryResult(new Summary(total, categories, members), null);
+        return new SummaryResult(new Summary(total, categories, members), null, null);
     }
 
     public static final class SummaryResult {
         private final Summary summary;
-        private final String errorMessage;
+        private final String startError;
+        private final String endError;
 
-        private SummaryResult(Summary summary, String errorMessage) {
+        private SummaryResult(Summary summary, String startError, String endError) {
             this.summary = summary;
-            this.errorMessage = errorMessage;
+            this.startError = startError;
+            this.endError = endError;
         }
 
         public boolean isValid() {
-            return errorMessage == null;
+            return startError == null && endError == null;
         }
 
-        public String getErrorMessage() {
-            return errorMessage;
+        public String getStartError() {
+            return startError;
+        }
+
+        public String getEndError() {
+            return endError;
         }
 
         public Summary getSummary() {

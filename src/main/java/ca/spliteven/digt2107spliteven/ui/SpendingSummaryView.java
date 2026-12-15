@@ -3,6 +3,7 @@ package ca.spliteven.digt2107spliteven.ui;
 import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.model.MemberModel;
 import ca.spliteven.digt2107spliteven.service.SpendingSummaryService.Summary;
+import ca.spliteven.digt2107spliteven.service.SpendingSummaryService.SummaryResult;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.geometry.Insets;
@@ -26,7 +27,8 @@ public class SpendingSummaryView {
     private final DatePicker end = new DatePicker();
     private final Button show = new Button("Show totals");
     private final Button back = new Button("Back");
-    private final Label error = new Label();
+    private final Label startError = new Label();
+    private final Label endError = new Label();
     private final VBox results = new VBox(8);
 
     public SpendingSummaryView(GroupModel group) {
@@ -34,12 +36,12 @@ public class SpendingSummaryView {
         end.setEditable(false);
         start.setPromptText("Choose start date");
         end.setPromptText("Choose end date");
-        error.setStyle("-fx-text-fill: #b3261e;");
-        error.setWrapText(true);
-        HBox dates = new HBox(12, new VBox(4, new Label("Start date"), start),
-                new VBox(4, new Label("End date"), end));
+        configureError(startError);
+        configureError(endError);
+        HBox dates = new HBox(12, new VBox(4, new Label("Start date"), start, startError),
+                new VBox(4, new Label("End date"), end, endError));
         VBox content = new VBox(12, new Label("Spending Summary - " + group.getName()),
-                dates, error, results);
+                dates, results);
         content.setPadding(new Insets(12));
         ScrollPane scroll = new ScrollPane(content);
         scroll.setFitToWidth(true);
@@ -57,13 +59,27 @@ public class SpendingSummaryView {
     }
 
     void clearResults() {
-        error.setText("");
+        setError(startError, null);
+        setError(endError, null);
         results.getChildren().clear();
     }
 
-    void showError(String message) {
+    void showErrors(SummaryResult result) {
         clearResults();
-        error.setText(message);
+        setError(startError, result.getStartError());
+        setError(endError, result.getEndError());
+    }
+
+    private static void configureError(Label label) {
+        label.setStyle("-fx-text-fill: #b3261e;");
+        label.setWrapText(true);
+        setError(label, null);
+    }
+
+    private static void setError(Label label, String message) {
+        label.setText(message == null ? "" : message);
+        label.setVisible(message != null);
+        label.setManaged(message != null);
     }
 
     void showSummary(Summary summary) {

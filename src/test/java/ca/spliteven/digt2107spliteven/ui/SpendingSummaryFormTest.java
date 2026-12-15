@@ -86,17 +86,25 @@ class SpendingSummaryFormTest {
                     HBox dates = (HBox) content.getChildren().get(1);
                     DatePicker start = (DatePicker) ((VBox) dates.getChildren().get(0)).getChildren().get(1);
                     DatePicker end = (DatePicker) ((VBox) dates.getChildren().get(1)).getChildren().get(1);
-                    Label error = (Label) content.getChildren().get(2);
-                    VBox results = (VBox) content.getChildren().get(3);
+                    Label startError = (Label) ((VBox) dates.getChildren().get(0)).getChildren().get(2);
+                    Label endError = (Label) ((VBox) dates.getChildren().get(1)).getChildren().get(2);
+                    VBox results = (VBox) content.getChildren().get(2);
                     ToolBar actions = (ToolBar) screen.getBottom();
                     Button show = (Button) actions.getItems().get(0);
                     Button back = (Button) actions.getItems().get(1);
                     show.fire();
-                    assertEquals("Choose both a start and an end date.", error.getText());
+                    assertEquals("Choose a start date.", startError.getText());
+                    assertEquals("Choose an end date.", endError.getText());
+                    assertTrue(startError.isVisible());
+                    assertTrue(endError.isVisible());
                     start.setValue(LocalDate.parse("2026-11-01"));
+                    show.fire();
+                    assertFalse(startError.isVisible());
+                    assertEquals("Choose an end date.", endError.getText());
                     end.setValue(LocalDate.parse("2026-11-01"));
                     show.fire();
-                    assertTrue(error.getText().isEmpty());
+                    assertFalse(startError.isVisible());
+                    assertFalse(endError.isVisible());
                     boolean foundFood = false;
                     for (Node node : results.getChildren()) {
                         if (node instanceof Label && ((Label) node).getText().equals("Food: $12.34")) {
@@ -108,8 +116,17 @@ class SpendingSummaryFormTest {
                     end.setValue(LocalDate.parse("2026-10-31"));
                     assertTrue(results.getChildren().isEmpty());
                     show.fire();
-                    assertEquals("End date must be on or after start date.", error.getText());
+                    assertFalse(startError.isVisible());
+                    assertEquals("End date must be on or after start date.", endError.getText());
+                    assertTrue(endError.isVisible());
                     assertTrue(results.getChildren().isEmpty());
+                    end.setValue(LocalDate.parse("2026-11-01"));
+                    assertFalse(endError.isVisible());
+                    start.setValue(null);
+                    show.fire();
+                    assertEquals("Choose a start date.", startError.getText());
+                    assertTrue(startError.isVisible());
+                    assertFalse(endError.isVisible());
                     back.fire();
                     assertSame(main, shell.getCenter());
                 } catch (Throwable error) {

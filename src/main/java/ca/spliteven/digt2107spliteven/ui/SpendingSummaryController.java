@@ -17,7 +17,7 @@ public class SpendingSummaryController {
                 if (result.isValid()) {
                     view.showSummary(result.getSummary());
                 } else {
-                    view.showError(result.getErrorMessage());
+                    view.showErrors(result);
                 }
             }
         });

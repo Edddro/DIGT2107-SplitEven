@@ -93,7 +93,8 @@ class SpendingSummaryServiceTest {
         LocalDate day = LocalDate.parse("2026-01-01");
         SpendingSummaryService.SummaryResult result = service.summarize(group, day, day.minusDays(1));
         assertFalse(result.isValid());
-        assertEquals("End date must be on or after start date.", result.getErrorMessage());
+        assertNull(result.getStartError());
+        assertEquals("End date must be on or after start date.", result.getEndError());
     }
 
     @Test
@@ -108,9 +109,12 @@ class SpendingSummaryServiceTest {
         assertFalse(missingStart.isValid());
         assertFalse(missingEnd.isValid());
         assertFalse(missingBoth.isValid());
-        assertEquals("Choose both a start and an end date.", missingStart.getErrorMessage());
-        assertEquals(missingStart.getErrorMessage(), missingEnd.getErrorMessage());
-        assertEquals(missingStart.getErrorMessage(), missingBoth.getErrorMessage());
+        assertEquals("Choose a start date.", missingStart.getStartError());
+        assertNull(missingStart.getEndError());
+        assertNull(missingEnd.getStartError());
+        assertEquals("Choose an end date.", missingEnd.getEndError());
+        assertEquals(missingStart.getStartError(), missingBoth.getStartError());
+        assertEquals(missingEnd.getEndError(), missingBoth.getEndError());
     }
 
     private static void add(GroupService groups, GroupModel group, long amount, String date,

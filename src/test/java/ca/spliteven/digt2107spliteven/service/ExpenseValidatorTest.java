@@ -103,8 +103,8 @@ class ExpenseValidatorTest {
     }
 
     @Test
-    @DisplayName("TC-076 Validation returns the amount and shares it already calculated")
-    void tc076_validationReturnsCalculatedAmountAndShares() {
+    @DisplayName("TC-082 Validation returns the amount and shares it already calculated")
+    void tc082_validationReturnsCalculatedAmountAndShares() {
         ExpenseInput input = validInput("10.00", PaymentMethod.DEBIT,
                 LocalDate.of(2026, 10, 20), members);
 
@@ -117,8 +117,8 @@ class ExpenseValidatorTest {
     }
 
     @Test
-    @DisplayName("TC-077 Invalid split does not return calculated shares")
-    void tc077_invalidSplitDoesNotReturnCalculatedShares() {
+    @DisplayName("TC-083 Invalid split does not return calculated shares")
+    void tc083_invalidSplitDoesNotReturnCalculatedShares() {
         ExpenseInput input = new ExpenseInput("10.00", claire, PaymentMethod.DEBIT,
                 LocalDate.of(2026, 10, 20), "Groceries", "No Frills run", members,
                 SplitMethod.AMOUNT, Map.of(claire, "2", adam, "3", francis, "4"));

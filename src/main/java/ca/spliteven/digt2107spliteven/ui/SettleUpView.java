@@ -38,8 +38,8 @@ public class SettleUpView {
         final Label title = new Label("Settle Up - " + group.getName());
         title.setPadding(new Insets(12, 12, 0, 12));
 
-        paidByBox.setItems(FXCollections.observableArrayList(group.getMembers()));
-        paidToBox.setItems(FXCollections.observableArrayList(group.getMembers()));
+        paidByBox.setItems(FXCollections.observableArrayList(group.getActiveMembers()));
+        paidToBox.setItems(FXCollections.observableArrayList(group.getActiveMembers()));
         paymentMethodBox.setItems(FXCollections.observableArrayList(PaymentMethod.values()));
         amountField.setPromptText("12.34");
 

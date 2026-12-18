@@ -25,6 +25,7 @@ public class MainView implements Observer {
     private final Button editGroup = new Button("Edit Group");
     private final Button addExpense = new Button("Add Expense");
     private final Button settleUp = new Button("Settle Up");
+    private final Button summary = new Button("Summary");
     private final ObservableList<GroupModel> groups = FXCollections.observableArrayList();
     private final ListView<GroupModel> listView = createListView(groups);
     private final VBox balances = new VBox(12);
@@ -39,6 +40,7 @@ public class MainView implements Observer {
                 editGroup,
                 addExpense,
                 settleUp,
+                summary,
                 new Button("Expense History"),
                 message);
 
@@ -47,6 +49,8 @@ public class MainView implements Observer {
         addExpense.disableProperty().bind(
                 listView.getSelectionModel().selectedItemProperty().isNull());
         settleUp.disableProperty().bind(
+                listView.getSelectionModel().selectedItemProperty().isNull());
+        summary.disableProperty().bind(
                 listView.getSelectionModel().selectedItemProperty().isNull());
         listView.setPlaceholder(new Label("No groups yet."));
         listView.getSelectionModel().selectedItemProperty().addListener(
@@ -73,7 +77,7 @@ public class MainView implements Observer {
                         setText(null);
                     } else {
                         setText(groupModel.getName()
-                                + "  (" + groupModel.getMembers().size() + " members)");
+                                + "  (" + groupModel.getActiveMembers().size() + " members)");
                     }
                 }
         });
@@ -94,6 +98,10 @@ public class MainView implements Observer {
 
     public Button getSettleUp() {
         return settleUp;
+    }
+
+    public Button getSummary() {
+        return summary;
     }
 
     public GroupModel getSelectedGroup() {
@@ -125,7 +133,7 @@ public class MainView implements Observer {
         return root;
     }
 
-    /** Lists each member of the selected group as owed, owing or settled. */
+    /** Lists each current member of the selected group as owed, owing or settled. */
     private void showBalances() {
         balances.getChildren().clear();
         final GroupModel selected = getSelectedGroup();
@@ -137,6 +145,10 @@ public class MainView implements Observer {
         boolean allSettled = true;
         final Map<MemberModel, Long> balancesByMember = balanceService.balancesFor(selected);
         for (Map.Entry<MemberModel, Long> entry : balancesByMember.entrySet()) {
+            if (entry.getKey().isRemoved()) {
+                // Only settled members can be removed, so hiding them leaves the totals unchanged.
+                continue;
+            }
             final String name = entry.getKey().getName();
             final long cents = entry.getValue();
             final Label line;

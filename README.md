@@ -26,6 +26,11 @@ fractional shares (ties follow the selected member order).
 The expense CSV stores each member's resulting share in cents. Older CSV files
 without share amounts still load as equal splits.
 
+Select a group and choose **Summary** to see spending for an inclusive start
+and end date. Category totals use full expense amounts; member totals use each
+person's saved share, not the amount they paid. Payments are not expenses and
+are excluded. Members without a share in the period are shown as $0.00.
+
 ## Running tests
 
 Run the unit tests from the project directory with `sh mvnw clean test`. On

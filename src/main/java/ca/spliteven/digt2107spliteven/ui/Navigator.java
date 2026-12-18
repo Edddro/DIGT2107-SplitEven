@@ -76,7 +76,7 @@ public class Navigator {
 
     public void saveBalanceSummary(GroupModel group) {
         FileChooser chooser = new FileChooser();
-        chooser.setTitle("Save Summary");
+        chooser.setTitle("Save Balances");
         chooser.setInitialFileName(summaryFileName(group));
         chooser.getExtensionFilters().add(
                 new FileChooser.ExtensionFilter("Text files", "*.txt"));
@@ -89,11 +89,11 @@ public class Navigator {
             }
         } catch (IOException error) {
             mainView.update(service);
-            mainView.showProblem("Could not save summary: " + error.getMessage());
+            mainView.showProblem("Could not save balances: " + error.getMessage());
             shell.setCenter(mainView.getRoot());
             return;
         }
-        showMain("Summary saved to " + chosen.getAbsolutePath());
+        showMain("Balances saved to " + chosen.getAbsolutePath());
     }
 
     public void showSpendingSummary(GroupModel group) {

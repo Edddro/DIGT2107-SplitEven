@@ -3,6 +3,8 @@ package ca.spliteven.digt2107spliteven.ui;
 import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.model.MemberModel;
 import ca.spliteven.digt2107spliteven.service.BalanceService;
+import ca.spliteven.digt2107spliteven.service.Debt;
+import ca.spliteven.digt2107spliteven.service.DebtCalculator;
 import ca.spliteven.digt2107spliteven.service.GroupService;
 import ca.spliteven.digt2107spliteven.service.Money;
 import ca.spliteven.digt2107spliteven.service.Observer;
@@ -13,10 +15,12 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ToolBar;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
 
+import java.util.List;
 import java.util.Map;
 
 public class MainView implements Observer {
@@ -25,11 +29,12 @@ public class MainView implements Observer {
     private final Button editGroup = new Button("Edit Group");
     private final Button addExpense = new Button("Add Expense");
     private final Button settleUp = new Button("Settle Up");
-    private final Button saveSummary = new Button("Save Summary");
+    private final Button saveSummary = new Button("Save Balances");
     private final Button summary = new Button("Summary");
     private final ObservableList<GroupModel> groups = FXCollections.observableArrayList();
     private final ListView<GroupModel> listView = createListView(groups);
     private final VBox balances = new VBox(12);
+    private final VBox whoOwesWhom = new VBox(6);
     private final Label message = new Label();
     private final BalanceService balanceService;
     private final BorderPane root;
@@ -61,12 +66,17 @@ public class MainView implements Observer {
                 (obs, previous, current) -> showBalances());
 
         balances.setPadding(new Insets(12));
+        whoOwesWhom.setPadding(new Insets(0, 12, 12, 12));
 
         final BorderPane root = new BorderPane();
         this.root = root;
         root.setTop(toolBar);
         root.setCenter(listView);
-        root.setBottom(balances);
+        // Scrolls once a big group's balances and debts no longer fit under the group list.
+        final ScrollPane balancesScroll = new ScrollPane(new VBox(balances, whoOwesWhom));
+        balancesScroll.setFitToWidth(true);
+        balancesScroll.setPrefViewportHeight(220);
+        root.setBottom(balancesScroll);
     }
 
     private static ListView<GroupModel> createListView(ObservableList<GroupModel> groups) {
@@ -81,7 +91,7 @@ public class MainView implements Observer {
                         setText(null);
                     } else {
                         setText(groupModel.getName()
-                                + "  (" + groupModel.getMembers().size() + " members)");
+                                + "  (" + groupModel.getActiveMembers().size() + " members)");
                     }
                 }
         });
@@ -146,9 +156,14 @@ public class MainView implements Observer {
         return root;
     }
 
-    /** Lists each member of the selected group as owed, owing or settled. */
+    public VBox getWhoOwesWhom() {
+        return whoOwesWhom;
+    }
+
+    /** Lists each current member of the selected group as owed, owing or settled. */
     private void showBalances() {
         balances.getChildren().clear();
+        whoOwesWhom.getChildren().clear();
         final GroupModel selected = getSelectedGroup();
         if (selected == null) {
             balances.getChildren().add(new Label("Everyone is settled."));
@@ -158,6 +173,10 @@ public class MainView implements Observer {
         boolean allSettled = true;
         final Map<MemberModel, Long> balancesByMember = balanceService.balancesFor(selected);
         for (Map.Entry<MemberModel, Long> entry : balancesByMember.entrySet()) {
+            if (entry.getKey().isRemoved()) {
+                // Only settled members can be removed, so hiding them leaves the totals unchanged.
+                continue;
+            }
             final String name = entry.getKey().getName();
             final long cents = entry.getValue();
             final Label line;
@@ -174,6 +193,22 @@ public class MainView implements Observer {
         }
         if (allSettled) {
             balances.getChildren().add(0, new Label("Everyone is settled."));
+        }
+        showWhoOwesWhom(balancesByMember);
+    }
+
+    private void showWhoOwesWhom(Map<MemberModel, Long> balancesByMember) {
+        final List<Debt> debts = DebtCalculator.debtsFor(balancesByMember);
+        if (debts.isEmpty()) {
+            return;
+        }
+        final Label heading = new Label("Who owes whom");
+        heading.setStyle("-fx-font-weight: bold;");
+        whoOwesWhom.getChildren().add(heading);
+        for (Debt debt : debts) {
+            final Label line = new Label(debt.describe());
+            line.getStyleClass().add("debt");
+            whoOwesWhom.getChildren().add(line);
         }
     }
 }

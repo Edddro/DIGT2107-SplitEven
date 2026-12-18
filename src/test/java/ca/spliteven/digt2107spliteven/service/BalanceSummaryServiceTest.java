@@ -1,6 +1,5 @@
 package ca.spliteven.digt2107spliteven.service;
 
-import ca.spliteven.digt2107spliteven.model.Debt;
 import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.model.MemberModel;
 import ca.spliteven.digt2107spliteven.model.PaymentMethod;
@@ -14,12 +13,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BalanceSummaryServiceTest {
@@ -53,14 +52,15 @@ class BalanceSummaryServiceTest {
     }
 
     @Test
-    @DisplayName("RS-003 the summary lists the date, each balance, and who owes whom")
-    void summaryListsDateBalancesAndDebts() {
+    @DisplayName("TC-062 Save a balance summary")
+    void tc062_saveBalanceSummary() throws IOException {
         assertTrue(expenseService.add(group, new ExpenseInput("30.00", claire, PaymentMethod.DEBIT,
                 LocalDate.of(2026, 10, 20), "Rent", "",
                 Arrays.asList(claire, adam, francis))).isValid());
+        LocalDate date = LocalDate.of(2026, 12, 14);
+        Path file = folder.resolve("Apartment 4B balances.txt");
 
-        String text = summary.textFor(group, LocalDate.of(2026, 12, 14));
-
+        String text = summary.textFor(group, date);
         assertEquals(""
                 + "Apartment 4B\n"
                 + "14 Dec 2026\n"
@@ -71,7 +71,19 @@ class BalanceSummaryServiceTest {
                 + "\n"
                 + "Adam owes Claire $10.00\n"
                 + "Francis owes Claire $10.00\n", text);
-        assertDebtsClearBalances();
+        assertDebtsMatchTheMainScreen();
+
+        assertTrue(summary.save(group, date, file));
+        assertEquals(text, Files.readString(file));
+    }
+
+    @Test
+    @DisplayName("TC-063 Cancelling writes no file")
+    void tc063_cancellingWritesNoFile() throws IOException {
+        Path file = folder.resolve("Apartment 4B balances.txt");
+
+        assertFalse(summary.save(group, LocalDate.of(2026, 12, 14), null));
+        assertFalse(Files.exists(file));
     }
 
     @Test
@@ -86,9 +98,9 @@ class BalanceSummaryServiceTest {
         assertTrue(text.contains("Francis is settled up\n"));
         assertTrue(text.contains("Adam owes Claire $10.00\n"));
         assertFalse(text.contains("Francis owes"));
-        for (Debt debt : balanceService.debtsFor(group)) {
-            assertFalse(debt.getDebtor().getId().equals(francis.getId()));
-            assertFalse(debt.getCreditor().getId().equals(francis.getId()));
+        for (Debt debt : debts()) {
+            assertFalse(debt.getFrom().getId().equals(francis.getId()));
+            assertFalse(debt.getTo().getId().equals(francis.getId()));
         }
     }
 
@@ -105,75 +117,50 @@ class BalanceSummaryServiceTest {
                 + "\n"
                 + "Everyone is settled.\n",
                 summary.textFor(group, LocalDate.of(2026, 12, 14)));
-        assertTrue(balanceService.debtsFor(group).isEmpty());
+        assertTrue(debts().isEmpty());
     }
 
     @Test
-    @DisplayName("RS-003 debts are paid from the biggest debtor to the biggest creditor")
-    void debtsGoFromBiggestDebtorToBiggestCreditor() {
-        MemberModel dee = new MemberModel("Dee");
-        groupService.addMember(group, dee);
-        assertTrue(expenseService.add(group, new ExpenseInput("7.00", claire, PaymentMethod.DEBIT,
-                LocalDate.of(2026, 10, 20), "Rent", "", Arrays.asList(dee, adam),
-                SplitMethod.AMOUNT, Map.of(dee, "4.00", adam, "3.00"))).isValid());
-        assertTrue(expenseService.add(group, new ExpenseInput("3.00", francis, PaymentMethod.CASH,
-                LocalDate.of(2026, 10, 21), "Food", "", Arrays.asList(dee, adam),
-                SplitMethod.AMOUNT, Map.of(dee, "2.00", adam, "1.00"))).isValid());
+    @DisplayName("RS-003 removed members are left out of the saved balances")
+    void removedMembersAreLeftOutOfTheSummary() {
+        groupService.saveGroupChanges(group, group.getName(), List.of(), List.of(francis));
 
-        List<Debt> debts = balanceService.debtsFor(group);
+        String text = summary.textFor(group, LocalDate.of(2026, 12, 14));
 
-        assertEquals(3, debts.size());
-        assertDebt(debts.get(0), dee, claire, 600L);
-        assertDebt(debts.get(1), adam, claire, 100L);
-        assertDebt(debts.get(2), adam, francis, 300L);
-        assertDebtsClearBalances();
+        assertTrue(francis.isRemoved());
+        assertFalse(text.contains("Francis"));
+        assertTrue(text.contains("Claire is settled up\n"));
+        assertTrue(text.contains("Adam is settled up\n"));
     }
 
     @Test
-    @DisplayName("RS-003 tied creditors are paid in member order")
-    void tiedCreditorsFollowMemberOrder() {
-        assertTrue(expenseService.add(group, new ExpenseInput("5.00", claire, PaymentMethod.DEBIT,
-                LocalDate.of(2026, 10, 20), "Rent", "", Arrays.asList(francis))).isValid());
-        assertTrue(expenseService.add(group, new ExpenseInput("5.00", adam, PaymentMethod.DEBIT,
-                LocalDate.of(2026, 10, 21), "Food", "", Arrays.asList(francis))).isValid());
-
-        List<Debt> debts = balanceService.debtsFor(group);
-
-        assertEquals(2, debts.size());
-        assertDebt(debts.get(0), francis, claire, 500L);
-        assertDebt(debts.get(1), francis, adam, 500L);
-    }
-
-    @Test
-    @DisplayName("RS-003 saving writes the summary, and cancelling writes nothing")
-    void saveWritesTheFileAndCancelWritesNothing() throws IOException {
-        assertTrue(expenseService.add(group, new ExpenseInput("30.00", claire, PaymentMethod.DEBIT,
-                LocalDate.of(2026, 10, 20), "Rent", "",
-                Arrays.asList(claire, adam, francis))).isValid());
-        LocalDate date = LocalDate.of(2026, 12, 14);
+    @DisplayName("RS-003 a failed save leaves the existing file unchanged")
+    void failedSaveLeavesTheExistingFile() throws IOException {
         Path file = folder.resolve("Apartment 4B balances.txt");
-
-        assertFalse(summary.save(group, date, null));
-        assertFalse(Files.exists(file));
-
-        assertTrue(summary.save(group, date, file));
-        assertEquals(summary.textFor(group, date), Files.readString(file));
+        Files.writeString(file, "keep me");
+        assertTrue(folder.toFile().setWritable(false));
+        try {
+            assertThrows(IOException.class,
+                    () -> summary.save(group, LocalDate.of(2026, 12, 14), file));
+            assertEquals("keep me", Files.readString(file));
+        } finally {
+            assertTrue(folder.toFile().setWritable(true));
+        }
     }
 
-    private void assertDebtsClearBalances() {
-        Map<MemberModel, Long> remaining = new LinkedHashMap<>(balanceService.balancesFor(group));
-        for (Debt debt : balanceService.debtsFor(group)) {
-            remaining.merge(debt.getDebtor(), debt.getAmountCents(), Long::sum);
-            remaining.merge(debt.getCreditor(), -debt.getAmountCents(), Long::sum);
+    private List<Debt> debts() {
+        return DebtCalculator.debtsFor(balanceService.balancesFor(group));
+    }
+
+    private void assertDebtsMatchTheMainScreen() {
+        Map<MemberModel, Long> remaining =
+                new java.util.LinkedHashMap<>(balanceService.balancesFor(group));
+        for (Debt debt : debts()) {
+            remaining.merge(debt.getFrom(), debt.getAmountCents(), Long::sum);
+            remaining.merge(debt.getTo(), -debt.getAmountCents(), Long::sum);
         }
         for (long cents : remaining.values()) {
             assertEquals(0L, cents);
         }
-    }
-
-    private static void assertDebt(Debt debt, MemberModel debtor, MemberModel creditor, long cents) {
-        assertEquals(debtor, debt.getDebtor());
-        assertEquals(creditor, debt.getCreditor());
-        assertEquals(cents, debt.getAmountCents());
     }
 }

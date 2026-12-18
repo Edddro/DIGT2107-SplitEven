@@ -2,6 +2,7 @@ package ca.spliteven.digt2107spliteven.service;
 
 import ca.spliteven.digt2107spliteven.model.ExpenseModel;
 import ca.spliteven.digt2107spliteven.model.GroupModel;
+import ca.spliteven.digt2107spliteven.model.MemberModel;
 import ca.spliteven.digt2107spliteven.model.PaymentModel;
 
 import java.util.*;
@@ -56,6 +57,14 @@ public class ExpenseService {
         Objects.requireNonNull(existing, "existing");
         Objects.requireNonNull(input, "input");
 
+        final MemberModel removed = removedMemberIn(group, existing);
+        if (removed != null) {
+            final ExpenseField field = removed.getId().equals(existing.getPaidBy().getId())
+                    ? ExpenseField.PAID_BY
+                    : ExpenseField.SHARED_BY;
+            return new ValidationResult(List.of(new ValidationError(field, lockedMessage(removed))));
+        }
+
         ValidationResult result = validator.validate(group, input);
         if (!result.isValid()) {
             return result;
@@ -79,11 +88,57 @@ public class ExpenseService {
         return result;
     }
 
-    /** Deletes an expense (GE-004, FR-009). The caller confirms with the user first. */
-    public void delete(GroupModel group, ExpenseModel expense) {
+    /**
+     * Deletes an expense (GE-004, FR-009). The caller confirms with the user first.
+     *
+     * @return false, with nothing deleted, when a member of the expense has been removed
+     */
+    public boolean delete(GroupModel group, ExpenseModel expense) {
         Objects.requireNonNull(group, "group");
         Objects.requireNonNull(expense, "expense");
+        if (removedMemberIn(group, expense) != null) {
+            return false;
+        }
         groupService.deleteExpense(group, expense);
+        return true;
+    }
+
+    /**
+     * The first member of an expense (payer, then sharers) who has since been removed from
+     * the group, or null when every one of them is still in it.
+     *
+     * Such an expense stays in the history as it is (GE-005). Editing or deleting it would
+     * move money onto or off a member who no longer shows on the main screen, so their
+     * hidden balance would stop being zero.
+     */
+    public static MemberModel removedMemberIn(GroupModel group, ExpenseModel expense) {
+        Objects.requireNonNull(group, "group");
+        Objects.requireNonNull(expense, "expense");
+        final List<MemberModel> involved = new ArrayList<>();
+        involved.add(expense.getPaidBy());
+        involved.addAll(expense.getSharedBy());
+        for (MemberModel member : involved) {
+            if (isRemoved(group, member)) {
+                return member;
+            }
+        }
+        return null;
+    }
+
+    /** Why an expense with a removed member cannot be edited or deleted. */
+    public static String lockedMessage(MemberModel removed) {
+        return removed.getName() + " was removed from this group, so this expense can't be"
+                + " edited or deleted.";
+    }
+
+    /** Looks the member up by id, so a copy loaded from the CSV files still counts. */
+    private static boolean isRemoved(GroupModel group, MemberModel member) {
+        for (MemberModel candidate : group.getMembers()) {
+            if (candidate.getId().equals(member.getId())) {
+                return candidate.isRemoved();
+            }
+        }
+        return false;
     }
 
     /** Every expense recorded against a group, oldest first. */

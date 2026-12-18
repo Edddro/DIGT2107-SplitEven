@@ -104,7 +104,11 @@ public class AddExpenseController {
             return;
         }
         try {
-            expenseService.delete(group, expense);
+            if (!expenseService.delete(group, expense)) {
+                view.showSaveError(ExpenseService.lockedMessage(
+                        ExpenseService.removedMemberIn(group, expense)));
+                return;
+            }
         } catch (UncheckedIOException error) {
             view.showSaveError("Could not delete expense: " + error.getCause().getMessage());
             return;

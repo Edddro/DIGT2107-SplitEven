@@ -6,6 +6,7 @@ import ca.spliteven.digt2107spliteven.model.MemberModel;
 import ca.spliteven.digt2107spliteven.model.PaymentMethod;
 import ca.spliteven.digt2107spliteven.service.ExpenseField;
 import ca.spliteven.digt2107spliteven.service.ExpenseInput;
+import ca.spliteven.digt2107spliteven.service.ExpenseService;
 import ca.spliteven.digt2107spliteven.service.Money;
 import ca.spliteven.digt2107spliteven.service.SplitCalculator;
 import ca.spliteven.digt2107spliteven.service.SplitMethod;
@@ -77,6 +78,7 @@ public class AddExpenseView {
 
     private final Button editButton = new Button("Edit");
     private final Button deleteButton = new Button("Delete");
+    private final Label lockedNote = new Label();
     private final Label deleteQuestion = new Label();
     private final Button confirmDeleteButton = new Button("Delete expense");
     private final Button keepButton = new Button("Keep");
@@ -131,16 +133,16 @@ public class AddExpenseView {
                 setText(expense == null || empty ? null : describe(expense));
             }
         });
-        editButton.disableProperty().bind(
-                historyList.getSelectionModel().selectedItemProperty().isNull());
-        deleteButton.disableProperty().bind(
-                historyList.getSelectionModel().selectedItemProperty().isNull());
+        lockedNote.setWrapText(true);
+        lockedNote.setStyle("-fx-text-fill: #6b6b6b;");
+        showLocked(null);
         historyList.getSelectionModel().selectedItemProperty().addListener(
                 new ChangeListener<ExpenseModel>() {
                     @Override
                     public void changed(ObservableValue<? extends ExpenseModel> observable,
                             ExpenseModel previous, ExpenseModel current) {
                         hideDeleteConfirmation();
+                        showLocked(current);
                     }
                 });
         deleteQuestion.setWrapText(true);
@@ -148,7 +150,7 @@ public class AddExpenseView {
                 new HBox(8, confirmDeleteButton, keepButton));
         hideDeleteConfirmation();
         final VBox history = new VBox(6, historyTitle, historyList,
-                new HBox(8, editButton, deleteButton), deletePrompt);
+                new HBox(8, editButton, deleteButton), lockedNote, deletePrompt);
         history.setPadding(new Insets(12));
         VBox.setVgrow(historyList, Priority.ALWAYS);
         historyList.setPlaceholder(new Label("No expenses yet."));
@@ -315,6 +317,25 @@ public class AddExpenseView {
 
     public ExpenseModel getSelectedExpense() {
         return historyList.getSelectionModel().getSelectedItem();
+    }
+
+    /**
+     * Greys out Edit and Delete when nothing is selected, or when the selected expense
+     * involves a removed member, and then says why (GE-004, GE-005).
+     */
+    private void showLocked(ExpenseModel selected) {
+        final MemberModel removed = selected == null
+                ? null
+                : ExpenseService.removedMemberIn(group, selected);
+        editButton.setDisable(selected == null || removed != null);
+        deleteButton.setDisable(selected == null || removed != null);
+        lockedNote.setText(removed == null ? "" : ExpenseService.lockedMessage(removed));
+        lockedNote.setVisible(removed != null);
+        lockedNote.setManaged(removed != null);
+    }
+
+    public String getLockedNoteText() {
+        return lockedNote.isVisible() ? lockedNote.getText() : "";
     }
 
     /** Loads a saved expense into the form so it can be edited (GE-004). */

@@ -22,6 +22,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -176,6 +177,102 @@ class ExpenseEditTest {
         assertEquals(1, after.size());
         assertEquals(6000L, after.get(0).getAmountCents(),
                 "the $60.00 edit should come back, not the stale $30.00 copy");
+    }
+
+    /** Settles a member's debt to Claire with a payment, then removes them (GE-005). */
+    private void settleAndRemove(MemberModel member) {
+        final PaymentService payments = new PaymentService(groupService, balanceService);
+        final long owed = -balances().get(member);
+        if (owed > 0) {
+            assertTrue(payments.add(group, new PaymentInput(member, claire,
+                    PaymentMethod.E_TRANSFER, Money.format(owed))).isValid());
+        }
+        groupService.saveGroupChanges(group, group.getName(), List.of(), List.of(member));
+        assertTrue(member.isRemoved(), member.getName() + " should be removed");
+    }
+
+    @Test
+    @DisplayName("GE-005 An expense shared by a removed member cannot be edited")
+    void expenseSharedByARemovedMemberCannotBeEdited() {
+        settleAndRemove(francis);
+        final Map<MemberModel, Long> before = balances();
+
+        final ValidationResult result = expenseService.update(group, onlyExpense(),
+                new ExpenseInput("30.00", claire, PaymentMethod.DEBIT, LocalDate.of(2026, 11, 20),
+                        "Groceries", "No Frills run", Arrays.asList(claire, adam)));
+
+        assertFalse(result.isValid());
+        assertEquals("Francis was removed from this group, so this expense can't be edited"
+                + " or deleted.", result.messageFor(ExpenseField.SHARED_BY));
+        assertEquals(List.of(claire, adam, francis), onlyExpense().getSharedBy(),
+                "Francis should still share the expense");
+        assertEquals(before, balances(), "Francis's hidden balance should stay at zero");
+        assertEquals(0L, balances().get(francis));
+    }
+
+    @Test
+    @DisplayName("GE-005 An expense paid by a removed member cannot be edited")
+    void expensePaidByARemovedMemberCannotBeEdited() {
+        // Francis paid $30.00 too, so Adam owes him $10.00 and Claire $10.00.
+        assertTrue(expenseService.add(group, new ExpenseInput("30.00", francis, PaymentMethod.DEBIT,
+                LocalDate.of(2026, 11, 21), "Food", "", members)).isValid());
+        assertTrue(new PaymentService(groupService, balanceService).add(group, new PaymentInput(
+                adam, francis, PaymentMethod.E_TRANSFER, "10.00")).isValid());
+        assertEquals(0L, balances().get(francis));
+        groupService.saveGroupChanges(group, group.getName(), List.of(), List.of(francis));
+        final ExpenseModel paidByFrancis = expenseService.expensesFor(group).get(1);
+
+        final ValidationResult result = expenseService.update(group, paidByFrancis,
+                new ExpenseInput("60.00", francis, PaymentMethod.DEBIT, LocalDate.of(2026, 11, 21),
+                        "Food", "", members));
+
+        assertFalse(result.isValid());
+        assertEquals("Francis was removed from this group, so this expense can't be edited"
+                + " or deleted.", result.messageFor(ExpenseField.PAID_BY));
+        assertEquals(3000L, expenseService.expensesFor(group).get(1).getAmountCents());
+    }
+
+    @Test
+    @DisplayName("GE-005 An expense with a removed member cannot be deleted")
+    void expenseWithARemovedMemberCannotBeDeleted() {
+        settleAndRemove(francis);
+        final Map<MemberModel, Long> before = balances();
+
+        assertFalse(expenseService.delete(group, onlyExpense()));
+
+        assertEquals(1, expenseService.countFor(group), "the expense should stay in the history");
+        assertEquals(before, balances(), "Francis's hidden balance should stay at zero");
+    }
+
+    @Test
+    @DisplayName("GE-005 Expenses without the removed member can still be edited and deleted")
+    void expensesWithoutTheRemovedMemberAreUnaffected() {
+        assertTrue(expenseService.add(group, new ExpenseInput("20.00", claire, PaymentMethod.DEBIT,
+                LocalDate.of(2026, 11, 21), "Food", "", Arrays.asList(claire, adam))).isValid());
+        settleAndRemove(francis);
+        final ExpenseModel withoutFrancis = expenseService.expensesFor(group).get(1);
+
+        assertNull(ExpenseService.removedMemberIn(group, withoutFrancis));
+        assertTrue(expenseService.update(group, withoutFrancis, new ExpenseInput("40.00", claire,
+                PaymentMethod.DEBIT, LocalDate.of(2026, 11, 21), "Food", "",
+                Arrays.asList(claire, adam))).isValid());
+        assertTrue(expenseService.delete(group, expenseService.expensesFor(group).get(1)));
+        assertEquals(1, expenseService.countFor(group));
+    }
+
+    @Test
+    @DisplayName("GE-005 The block still holds after a restart")
+    void removedMemberIsStillFoundAfterAReload() throws Exception {
+        settleAndRemove(francis);
+
+        final GroupService reloaded = new GroupService(new CsvStorage(dataDirectory));
+        final ExpenseService expenses = new ExpenseService(reloaded);
+        final GroupModel reloadedGroup = reloaded.getGroups().get(0);
+        final ExpenseModel expense = expenses.expensesFor(reloadedGroup).get(0);
+
+        assertEquals(francis.getId(),
+                ExpenseService.removedMemberIn(reloadedGroup, expense).getId());
+        assertFalse(expenses.delete(reloadedGroup, expense));
     }
 
     /** Loads nothing and refuses to save when told to, so rollback can be checked. */

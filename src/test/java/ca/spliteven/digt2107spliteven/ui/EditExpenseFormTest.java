@@ -9,6 +9,8 @@ import ca.spliteven.digt2107spliteven.service.ExpenseField;
 import ca.spliteven.digt2107spliteven.service.ExpenseInput;
 import ca.spliteven.digt2107spliteven.service.ExpenseService;
 import ca.spliteven.digt2107spliteven.service.GroupService;
+import ca.spliteven.digt2107spliteven.service.PaymentInput;
+import ca.spliteven.digt2107spliteven.service.PaymentService;
 import ca.spliteven.digt2107spliteven.storage.CsvStorage;
 import javafx.application.Platform;
 import javafx.scene.Scene;
@@ -257,5 +259,32 @@ class EditExpenseFormTest {
         assertEquals(1, expenseService.countFor(group), "the edit should have replaced the expense");
         assertEquals("Save", view.getSaveButton().getText(), "the form should be adding again");
         assertEquals("", view.getAmountField().getText(), "the form should be empty again");
+    }
+
+    @Test
+    @DisplayName("GE-005 Edit and Delete are greyed out for an expense with a removed member")
+    void editAndDeleteAreOffForAnExpenseWithARemovedMember() throws Exception {
+        onFxThread(() -> {
+            // Francis settles his $10.00 with Claire, then leaves the group.
+            assertTrue(new PaymentService(groupService, balanceService).add(group,
+                    new PaymentInput(francis, claire, PaymentMethod.E_TRANSFER, "10.00")).isValid());
+            groupService.saveGroupChanges(group, group.getName(), List.of(), List.of(francis));
+            selectTheExpense();
+        });
+
+        assertTrue(view.getEditButton().isDisabled(), "Edit should be greyed out");
+        assertTrue(view.getDeleteButton().isDisabled(), "Delete should be greyed out");
+        assertEquals("Francis was removed from this group, so this expense can't be edited"
+                + " or deleted.", view.getLockedNoteText());
+    }
+
+    @Test
+    @DisplayName("GE-004 Edit and Delete stay available, with no note, for other expenses")
+    void editAndDeleteAreOnForAnOrdinaryExpense() throws Exception {
+        onFxThread(this::selectTheExpense);
+
+        assertFalse(view.getEditButton().isDisabled());
+        assertFalse(view.getDeleteButton().isDisabled());
+        assertEquals("", view.getLockedNoteText());
     }
 }

@@ -37,16 +37,26 @@ public final class ExpenseFilter {
         return List.copyOf(matches);
     }
 
+    public static long totalCents(List<ExpenseModel> expenses) {
+        Objects.requireNonNull(expenses, "expenses");
+        long total = 0L;
+        for (ExpenseModel expense : expenses) {
+            total += expense.getAmountCents();
+        }
+        return total;
+    }
+
     public boolean matches(ExpenseModel expense) {
         Objects.requireNonNull(expense, "expense");
-        if (isRangeInverted()) {
-            return false;
-        }
         if (member != null && !involves(expense, member)) {
             return false;
         }
         if (!category.isEmpty() && !category.equals(expense.getCategory())) {
             return false;
+        }
+        // An inverted range is refused by the screen, so it is not used as a date bound.
+        if (isRangeInverted()) {
+            return true;
         }
         LocalDate date = expense.getDate();
         if (from != null && date.isBefore(from)) {

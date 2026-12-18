@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -82,23 +83,31 @@ class ExpenseFilterTest {
     }
 
     @Test
-    @DisplayName("RS-001 an inverted date range matches nothing")
-    void invertedDateRangeMatchesNothing() {
+    @DisplayName("TC-059 A reversed date range is refused")
+    void tc059_reversedDateRangeIsRefused() {
         ExpenseFilter filter = filter(null, null,
                 LocalDate.of(2026, 10, 31), LocalDate.of(2026, 10, 1));
 
         assertTrue(filter.isRangeInverted());
-        assertTrue(filter.apply(expenses).isEmpty());
+        assertEquals(expenses, filter.apply(expenses));
+        assertEquals(3000L, ExpenseFilter.totalCents(filter.apply(expenses)));
     }
 
     @Test
-    @DisplayName("RS-001 member, category and dates all have to match")
-    void filtersCombine() {
+    @DisplayName("TC-058 Filters together, then cleared")
+    void tc058_filtersTogetherThenCleared() {
         ExpenseFilter filter = filter(francis, "Food",
                 LocalDate.of(2026, 10, 15), LocalDate.of(2026, 10, 31));
 
-        assertEquals(Arrays.asList(food), filter.apply(expenses));
+        List<ExpenseModel> matched = filter.apply(expenses);
+        assertEquals(Arrays.asList(food), matched);
+        assertEquals(1000L, ExpenseFilter.totalCents(matched));
         assertTrue(filter(francis, "Food", LocalDate.of(2026, 11, 1), null).apply(expenses).isEmpty());
+
+        List<ExpenseModel> cleared = new ExpenseFilter(null, null, null, null).apply(expenses);
+        assertEquals(expenses, cleared);
+        assertEquals(3000L, ExpenseFilter.totalCents(cleared));
+        assertFalse(new ExpenseFilter(null, null, null, null).isRangeInverted());
     }
 
     @Test

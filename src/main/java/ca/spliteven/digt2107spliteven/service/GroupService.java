@@ -56,14 +56,33 @@ public class GroupService {
         notifyObservers();
     }
 
-    /** Saves the Edit Group screen: the new name and any new members, together (FR-020, FR-002). */
-    public void saveGroupChanges(GroupModel group, String newName, List<MemberModel> newMembers) {
+    /**
+     * Saves the Edit Group screen: the new name, any new members and any removed members,
+     * together (FR-020, FR-002, FR-003).
+     */
+    public void saveGroupChanges(GroupModel group, String newName, List<MemberModel> newMembers,
+            List<MemberModel> removedMembers) {
+        for (MemberModel member : removedMembers) {
+            requireSettled(group, member);
+        }
         try {
-            dataRepository.updateGroup(group, newName, newMembers);
+            dataRepository.updateGroup(group, newName, newMembers, removedMembers);
         } catch (IOException error) {
             throw new UncheckedIOException("Could not save group", error);
         }
         notifyObservers();
+    }
+
+    /** Refuses a member who owes or is owed money, and says how much (FR-003). */
+    public void requireSettled(GroupModel group, MemberModel member) {
+        // The static method, because BalanceService is built on top of this class.
+        final long cents = BalanceService.calculate(group.getMembers(), expensesFor(group),
+                paymentsFor(group)).getOrDefault(member, 0L);
+        if (cents != 0) {
+            throw new IllegalArgumentException(member.getName()
+                    + (cents < 0 ? " still owes $" : " is still owed $")
+                    + Money.format(Math.abs(cents)));
+        }
     }
 
     void addExpense(GroupModel group, ExpenseModel expense) {

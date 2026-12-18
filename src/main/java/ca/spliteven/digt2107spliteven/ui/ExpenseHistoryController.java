@@ -25,9 +25,12 @@ public class ExpenseHistoryController {
 
     private void refresh() {
         ExpenseFilter filter = view.readFilter();
-        view.showDateError(filter.isRangeInverted()
-                ? "Start date must be on or before the end date."
-                : "");
+        if (filter.isRangeInverted()) {
+            view.showDateError("Start date must be on or before the end date.");
+            view.setExpenses(expenseService.expensesFor(group));
+            return;
+        }
+        view.showDateError("");
         view.setExpenses(expenseService.expensesFor(group, filter));
     }
 }

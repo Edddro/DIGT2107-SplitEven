@@ -3,6 +3,7 @@ package ca.spliteven.digt2107spliteven.ui;
 import ca.spliteven.digt2107spliteven.model.ExpenseModel;
 import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.model.MemberModel;
+import ca.spliteven.digt2107spliteven.service.ExpenseCategories;
 import ca.spliteven.digt2107spliteven.service.ExpenseFilter;
 import ca.spliteven.digt2107spliteven.service.Money;
 import javafx.beans.property.SimpleStringProperty;
@@ -14,6 +15,7 @@ import javafx.scene.control.ComboBoxBase;
 import javafx.scene.control.Control;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.ToolBar;
@@ -22,28 +24,31 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
+import javafx.util.StringConverter;
 
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Function;
 
 public class ExpenseHistoryView {
 
+    static final String ANY_CATEGORY = "Any category";
+    private static final String ANY_MEMBER = "Any member";
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("d MMM yyyy");
-
-    private static final List<String> CATEGORIES = Arrays.asList(
-            "Food", "Groceries", "Rent", "Utilities", "Transport", "Entertainment", "Other");
 
     private final BorderPane root = new BorderPane();
     private final ComboBox<MemberModel> memberBox = new ComboBox<>();
     private final ComboBox<String> categoryBox = new ComboBox<>();
     private final DatePicker fromPicker = new DatePicker();
     private final DatePicker toPicker = new DatePicker();
-    private final Label dateError = new Label();
+    private final Label fromError = new Label();
+    private final Label toError = new Label();
     private final TableView<ExpenseModel> table = new TableView<>();
+    private final Label totalLabel = new Label();
+    private final Button clearFiltersButton = new Button("Clear filters");
     private final Button cancelButton = new Button("Cancel");
     private Runnable onFilterChanged = () -> {
     };
@@ -52,25 +57,35 @@ public class ExpenseHistoryView {
         Label title = new Label("Expense History - " + group.getName());
         title.setFont(Font.font(18));
 
-        memberBox.setItems(FXCollections.observableArrayList(group.getMembers()));
-        memberBox.setPromptText("Any member");
-        categoryBox.setItems(FXCollections.observableArrayList(CATEGORIES));
-        categoryBox.setPromptText("Any category");
+        List<MemberModel> members = new ArrayList<>();
+        members.add(null);
+        members.addAll(group.getMembers());
+        memberBox.setItems(FXCollections.observableArrayList(members));
+        memberBox.setConverter(memberConverter());
+        memberBox.setButtonCell(memberCell());
+        memberBox.setCellFactory(list -> memberCell());
+        memberBox.getSelectionModel().selectFirst();
+
+        List<String> categories = new ArrayList<>();
+        categories.add(ANY_CATEGORY);
+        categories.addAll(ExpenseCategories.all());
+        categoryBox.setItems(FXCollections.observableArrayList(categories));
+        categoryBox.setValue(ANY_CATEGORY);
+
         fromPicker.setPromptText("Any");
         toPicker.setPromptText("Any");
-
-        dateError.setStyle("-fx-text-fill: #b3261e;");
-        dateError.setWrapText(true);
-        dateError.setVisible(false);
-        dateError.setManaged(false);
+        configureError(fromError);
+        configureError(toError);
 
         HBox filters = new HBox(12,
-                labelled("Member", memberBox),
-                labelled("Category", categoryBox),
-                labelled("From", fromPicker),
-                labelled("To", toPicker));
+                labelled("Member", memberBox, null),
+                labelled("Category", categoryBox, null),
+                labelled("From", fromPicker, fromError),
+                labelled("To", toPicker, toError),
+                clearFiltersButton);
+        clearFiltersButton.setOnAction(event -> clearFilters());
 
-        VBox header = new VBox(8, title, filters, dateError);
+        VBox header = new VBox(8, title, filters);
         header.setPadding(new Insets(12));
 
         table.setPlaceholder(new Label("No matching expenses."));
@@ -83,26 +98,55 @@ public class ExpenseHistoryView {
         table.getColumns().add(column("Shared by", this::sharedBy));
         table.getColumns().add(column("Note", ExpenseModel::getNote));
 
+        totalLabel.setPadding(new Insets(8, 12, 8, 12));
+        VBox results = new VBox(table, totalLabel);
+        VBox.setVgrow(table, Priority.ALWAYS);
+
         cancelButton.setCancelButton(true);
         root.setTop(header);
-        root.setCenter(table);
+        root.setCenter(results);
         root.setBottom(new ToolBar(cancelButton));
 
         watch(memberBox);
         watch(categoryBox);
-        watch(fromPicker);
-        watch(toPicker);
+        watchDate(fromPicker);
+        watchDate(toPicker);
     }
 
-    private VBox labelled(String text, Control control) {
+    private VBox labelled(String text, Control control, Label error) {
         control.setMaxWidth(Double.MAX_VALUE);
-        VBox box = new VBox(4, new Label(text), control);
+        VBox box = error == null
+                ? new VBox(4, new Label(text), control)
+                : new VBox(4, new Label(text), control, error);
         HBox.setHgrow(box, Priority.ALWAYS);
         return box;
     }
 
     private void watch(ComboBoxBase<?> control) {
         control.valueProperty().addListener((obs, previous, current) -> onFilterChanged.run());
+    }
+
+    private void watchDate(DatePicker picker) {
+        picker.valueProperty().addListener((obs, previous, current) -> onFilterChanged.run());
+        picker.getEditor().textProperty().addListener((obs, previous, current) -> applyTypedDate(picker, current));
+    }
+
+    /** Commits a typed date as soon as it is valid, so the table does not wait for Enter. */
+    private void applyTypedDate(DatePicker picker, String text) {
+        if (text == null || text.isBlank()) {
+            if (picker.getValue() != null) {
+                picker.setValue(null);
+            }
+            return;
+        }
+        try {
+            LocalDate parsed = picker.getConverter().fromString(text);
+            if (parsed != null && !parsed.equals(picker.getValue())) {
+                picker.setValue(parsed);
+            }
+        } catch (RuntimeException ignored) {
+            // Still typing, or not a date yet.
+        }
     }
 
     private TableColumn<ExpenseModel, String> column(String title,
@@ -123,30 +167,116 @@ public class ExpenseHistoryView {
         return names.toString();
     }
 
+    private void clearFilters() {
+        memberBox.getSelectionModel().selectFirst();
+        categoryBox.setValue(ANY_CATEGORY);
+        fromPicker.setValue(null);
+        toPicker.setValue(null);
+        fromPicker.getEditor().clear();
+        toPicker.getEditor().clear();
+        onFilterChanged.run();
+    }
+
+    private static StringConverter<MemberModel> memberConverter() {
+        return new StringConverter<MemberModel>() {
+            @Override
+            public String toString(MemberModel member) {
+                return member == null ? ANY_MEMBER : member.getName();
+            }
+
+            @Override
+            public MemberModel fromString(String text) {
+                return null;
+            }
+        };
+    }
+
+    private static ListCell<MemberModel> memberCell() {
+        return new ListCell<MemberModel>() {
+            @Override
+            protected void updateItem(MemberModel member, boolean empty) {
+                super.updateItem(member, empty);
+                setText(empty ? null : (member == null ? ANY_MEMBER : member.getName()));
+            }
+        };
+    }
+
+    private static void configureError(Label label) {
+        label.setStyle("-fx-text-fill: #b3261e;");
+        label.setWrapText(true);
+        setError(label, null);
+    }
+
+    private static void setError(Label label, String message) {
+        boolean show = message != null && !message.isEmpty();
+        label.setText(show ? message : "");
+        label.setVisible(show);
+        label.setManaged(show);
+    }
+
     public void setOnFilterChanged(Runnable onFilterChanged) {
         this.onFilterChanged = onFilterChanged == null ? () -> {
         } : onFilterChanged;
     }
 
     public ExpenseFilter readFilter() {
+        String category = categoryBox.getValue();
+        if (ANY_CATEGORY.equals(category)) {
+            category = null;
+        }
         return new ExpenseFilter(
                 memberBox.getValue(),
-                categoryBox.getValue(),
+                category,
                 fromPicker.getValue(),
                 toPicker.getValue());
     }
 
     public void showDateError(String message) {
-        boolean show = message != null && !message.isEmpty();
-        dateError.setText(show ? message : "");
-        dateError.setVisible(show);
-        dateError.setManaged(show);
+        setError(fromError, message);
+        setError(toError, message);
     }
 
     public void setExpenses(List<ExpenseModel> expenses) {
         List<ExpenseModel> newestFirst = new ArrayList<>(expenses);
         Collections.reverse(newestFirst);
         table.setItems(FXCollections.observableArrayList(newestFirst));
+        totalLabel.setText("Total: $" + Money.format(ExpenseFilter.totalCents(expenses)));
+    }
+
+    ComboBox<MemberModel> getMemberBox() {
+        return memberBox;
+    }
+
+    ComboBox<String> getCategoryBox() {
+        return categoryBox;
+    }
+
+    DatePicker getFromPicker() {
+        return fromPicker;
+    }
+
+    DatePicker getToPicker() {
+        return toPicker;
+    }
+
+    Label getFromError() {
+        return fromError;
+    }
+
+    Label getToError() {
+        return toError;
+    }
+
+    TableView<ExpenseModel> getTable() {
+        return table;
+    }
+
+    Label getTotalLabel() {
+        return totalLabel;
+    }
+
+    Button getClearFiltersButton() {
+        return clearFiltersButton;
     }
 
     public Button getCancelButton() {

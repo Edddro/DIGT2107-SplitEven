@@ -387,6 +387,40 @@ class PaymentServiceTest {
     }
 
     @Test
+    @DisplayName("Payments involving removed members cannot be edited or deleted")
+    void paymentsWithRemovedPayerOrReceiverCannotBeChanged() {
+        addSharedExpense();
+        assertTrue(paymentService.add(group, payment(adam, claire, PaymentMethod.CASH, "10.00")).isValid());
+        assertTrue(paymentService.add(group, payment(francis, claire, PaymentMethod.CASH, "10.00")).isValid());
+        final PaymentModel removedPayerPayment = groupService.getPayments(group).get(0);
+        final PaymentModel removedReceiverPayment = groupService.getPayments(group).get(1);
+
+        List<PaymentModel> originals = List.of(removedPayerPayment, removedReceiverPayment);
+        List<MemberModel> membersToRemove = List.of(adam, claire);
+        for (int index = 0; index < originals.size(); index++) {
+            groupService.saveGroupChanges(group, group.getName(), List.of(), List.of(membersToRemove.get(index)));
+            Map<MemberModel, Long> balancesBefore = balanceService.balancesFor(group);
+            final PaymentModel original = originals.get(index);
+            IllegalArgumentException editError = assertThrows(IllegalArgumentException.class, new Executable() {
+                @Override
+                public void execute() {
+                    paymentService.update(group, original, payment(francis, claire, PaymentMethod.CASH, "1.00"));
+                }
+            });
+            assertEquals("Payments involving removed members cannot be edited or deleted.", editError.getMessage());
+            IllegalArgumentException deleteError = assertThrows(IllegalArgumentException.class, new Executable() {
+                @Override
+                public void execute() {
+                    paymentService.delete(group, original);
+                }
+            });
+            assertEquals(editError.getMessage(), deleteError.getMessage());
+            assertEquals(originals, groupService.getPayments(group));
+            assertEquals(balancesBefore, balanceService.balancesFor(group));
+        }
+    }
+
+    @Test
     @DisplayName("TC-054 Edit a payment and balances update")
     void tc054_changingPeopleUsesTheirBalancesWithoutTheOldPayment() {
         addSharedExpense();

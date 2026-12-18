@@ -51,6 +51,8 @@ public class PaymentHistoryController {
                     view.showConfirmation("Payment deleted.");
                 } catch (UncheckedIOException error) {
                     view.showError("Could not delete payment: " + error.getCause().getMessage());
+                } catch (IllegalArgumentException error) {
+                    view.showError(error.getMessage());
                 }
             }
         });

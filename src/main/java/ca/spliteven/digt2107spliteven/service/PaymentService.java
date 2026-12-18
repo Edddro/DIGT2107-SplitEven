@@ -55,6 +55,9 @@ public class PaymentService {
                 || !groupService.getPayments(group).contains(payment)) {
             throw new IllegalArgumentException("Payment is not in this group");
         }
+        if (payment.hasRemovedMember()) {
+            throw new IllegalArgumentException("Payments involving removed members cannot be edited or deleted.");
+        }
     }
 
     private PaymentModel createPayment(GroupModel group, PaymentInput input) {

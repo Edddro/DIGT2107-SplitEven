@@ -3,6 +3,8 @@ package ca.spliteven.digt2107spliteven.ui;
 import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.model.PaymentModel;
 import ca.spliteven.digt2107spliteven.service.Money;
+import javafx.beans.binding.Bindings;
+import javafx.beans.binding.BooleanBinding;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
 import javafx.scene.control.Alert;
@@ -15,6 +17,7 @@ import javafx.scene.control.ToolBar;
 import javafx.scene.layout.BorderPane;
 
 import java.util.List;
+import java.util.concurrent.Callable;
 import javafx.util.Callback;
 
 public class PaymentHistoryView {
@@ -44,8 +47,15 @@ public class PaymentHistoryView {
             }
         });
         setPayments(entries);
-        edit.disableProperty().bind(payments.getSelectionModel().selectedItemProperty().isNull());
-        delete.disableProperty().bind(payments.getSelectionModel().selectedItemProperty().isNull());
+        BooleanBinding unavailable = Bindings.createBooleanBinding(new Callable<Boolean>() {
+            @Override
+            public Boolean call() {
+                PaymentModel selected = getSelectedPayment();
+                return selected == null || selected.hasRemovedMember();
+            }
+        }, payments.getSelectionModel().selectedItemProperty());
+        edit.disableProperty().bind(unavailable);
+        delete.disableProperty().bind(unavailable);
         root.setTop(title);
         root.setCenter(payments);
         root.setBottom(new ToolBar(edit, delete, back, message));

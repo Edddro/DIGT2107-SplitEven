@@ -34,7 +34,8 @@ are excluded. Members without a share in the period are shown as $0.00.
 Select a group and open Payment History to edit or delete a recorded payment.
 Edits follow the same validation as new payments, with the original payment
 excluded when calculating the amount owed. Deletion requires confirmation.
-Balances are recalculated after either change.
+Balances are recalculated after either change. Payments involving a removed
+member remain in the history and cannot be edited or deleted.
 
 ## Running tests
 

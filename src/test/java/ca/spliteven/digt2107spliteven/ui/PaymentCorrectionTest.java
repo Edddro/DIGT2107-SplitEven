@@ -3,6 +3,7 @@ package ca.spliteven.digt2107spliteven.ui;
 import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.model.MemberModel;
 import ca.spliteven.digt2107spliteven.model.PaymentMethod;
+import ca.spliteven.digt2107spliteven.model.PaymentModel;
 import ca.spliteven.digt2107spliteven.service.BalanceService;
 import ca.spliteven.digt2107spliteven.service.ExpenseInput;
 import ca.spliteven.digt2107spliteven.service.ExpenseService;
@@ -39,6 +40,52 @@ class PaymentCorrectionTest {
             // Another UI test started JavaFX.
         }
         Platform.setImplicitExit(false);
+    }
+
+    @Test
+    @DisplayName("Payment history disables changes for removed payers and receivers")
+    void paymentHistoryDisablesChangesForRemovedMembers() throws Exception {
+        CountDownLatch done = new CountDownLatch(1);
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        Platform.runLater(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    GroupModel group = new GroupModel("Home");
+                    MemberModel adam = new MemberModel("Adam");
+                    MemberModel claire = new MemberModel("Claire");
+                    MemberModel francis = new MemberModel("Francis");
+                    adam.setRemoved(true);
+                    PaymentModel removedPayer = new PaymentModel(adam, claire, 100, PaymentMethod.CASH);
+                    PaymentModel removedReceiver = new PaymentModel(claire, adam, 100, PaymentMethod.CASH);
+                    PaymentModel active = new PaymentModel(claire, francis, 100, PaymentMethod.CASH);
+                    PaymentHistoryView history = new PaymentHistoryView(group,
+                            List.of(removedPayer, removedReceiver, active));
+
+                    assertTrue(history.getEditButton().isDisabled());
+                    assertTrue(history.getDeleteButton().isDisabled());
+                    for (int index = 0; index < 2; index++) {
+                        history.getPayments().getSelectionModel().select(index);
+                        assertTrue(history.getEditButton().isDisabled());
+                        assertTrue(history.getDeleteButton().isDisabled());
+                    }
+                    history.getPayments().getSelectionModel().select(2);
+                    assertFalse(history.getEditButton().isDisabled());
+                    assertFalse(history.getDeleteButton().isDisabled());
+                    history.getPayments().getSelectionModel().clearSelection();
+                    assertTrue(history.getEditButton().isDisabled());
+                    assertTrue(history.getDeleteButton().isDisabled());
+                } catch (Throwable error) {
+                    failure.set(error);
+                } finally {
+                    done.countDown();
+                }
+            }
+        });
+        assertTrue(done.await(10, TimeUnit.SECONDS));
+        if (failure.get() != null) {
+            throw new AssertionError(failure.get());
+        }
     }
 
     @Test

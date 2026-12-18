@@ -59,6 +59,9 @@ public class SettleUpController {
         } catch (UncheckedIOException error) {
             view.showSaveError("Could not save payment: " + error.getCause().getMessage());
             return;
+        } catch (IllegalArgumentException error) {
+            view.showSaveError(error.getMessage());
+            return;
         }
         if (!result.isValid()) {
             view.showErrors(result);

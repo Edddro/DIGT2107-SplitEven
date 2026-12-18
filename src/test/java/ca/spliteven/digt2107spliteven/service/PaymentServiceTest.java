@@ -185,7 +185,7 @@ class PaymentServiceTest {
                 payment(adam, claire, PaymentMethod.CASH, "  "));
         assertEquals("Enter an amount", blank.messageFor(PaymentField.AMOUNT));
 
-        MemberModel outsider = new MemberModel("Drew");
+        MemberModel outsider = new MemberModel("Edward");
         PaymentValidation outside = paymentService.add(group,
                 payment(outsider, claire, PaymentMethod.CASH, "1.00"));
         assertEquals("That person is not a member of this group.",
@@ -233,25 +233,25 @@ class PaymentServiceTest {
     @Test
     @DisplayName("A partial payment can still be finished with the same person")
     void partialPaymentCanStillBeFinishedWithTheSamePerson() {
-        MemberModel dee = new MemberModel("Dee");
-        groupService.addMember(group, dee);
+        MemberModel edward = new MemberModel("Edward");
+        groupService.addMember(group, edward);
 
         assertTrue(expenseService.add(group, new ExpenseInput("10.00", francis, PaymentMethod.CASH,
                 LocalDate.of(2026, 10, 20), "Groceries", "",
                 Arrays.asList(claire))).isValid());
-        assertTrue(expenseService.add(group, new ExpenseInput("8.00", dee, PaymentMethod.CASH,
+        assertTrue(expenseService.add(group, new ExpenseInput("8.00", edward, PaymentMethod.CASH,
                 LocalDate.of(2026, 10, 21), "Rent", "",
                 Arrays.asList(adam))).isValid());
         assertTrue(expenseService.add(group, new ExpenseInput("1.00", claire, PaymentMethod.CASH,
                 LocalDate.of(2026, 10, 22), "Transport", "",
-                Arrays.asList(dee))).isValid());
+                Arrays.asList(edward))).isValid());
 
         assertEquals(900L, balanceService.amountOwed(group, claire, francis));
-        assertEquals(700L, balanceService.amountOwed(group, claire, dee));
+        assertEquals(700L, balanceService.amountOwed(group, claire, edward));
 
-        PaymentValidation overDee = paymentService.add(group,
-                payment(claire, dee, PaymentMethod.CASH, "7.01"));
-        assertEquals("Amount cannot be more than $7.00", overDee.messageFor(PaymentField.AMOUNT));
+        PaymentValidation overEdward = paymentService.add(group,
+                payment(claire, edward, PaymentMethod.CASH, "7.01"));
+        assertEquals("Amount cannot be more than $7.00", overEdward.messageFor(PaymentField.AMOUNT));
         assertEquals(0, groupService.getPayments(group).size());
 
         assertTrue(paymentService.add(group,
@@ -270,7 +270,7 @@ class PaymentServiceTest {
         assertEquals(0L, balances.get(claire));
         assertEquals(-800L, balances.get(adam));
         assertEquals(100L, balances.get(francis));
-        assertEquals(700L, balances.get(dee));
+        assertEquals(700L, balances.get(edward));
     }
 
     @Test

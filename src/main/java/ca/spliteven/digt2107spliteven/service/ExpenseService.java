@@ -56,6 +56,11 @@ public class ExpenseService {
         return groupService.expensesFor(group);
     }
 
+    public List<ExpenseModel> expensesFor(GroupModel group, ExpenseFilter filter) {
+        Objects.requireNonNull(filter, "filter");
+        return filter.apply(expensesFor(group));
+    }
+
     public int countFor(GroupModel group) {
         return expensesFor(group).size();
     }

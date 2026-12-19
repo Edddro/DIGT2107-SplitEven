@@ -3,6 +3,8 @@ package ca.spliteven.digt2107spliteven.ui;
 import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.model.MemberModel;
 import ca.spliteven.digt2107spliteven.model.PaymentMethod;
+import ca.spliteven.digt2107spliteven.model.PaymentModel;
+import ca.spliteven.digt2107spliteven.service.Money;
 import ca.spliteven.digt2107spliteven.service.PaymentField;
 import ca.spliteven.digt2107spliteven.service.PaymentInput;
 import ca.spliteven.digt2107spliteven.service.PaymentValidation;
@@ -35,13 +37,23 @@ public class SettleUpView {
     private final Label messageLabel = new Label();
 
     public SettleUpView(GroupModel group) {
-        final Label title = new Label("Settle Up - " + group.getName());
+        this(group, null);
+    }
+
+    public SettleUpView(GroupModel group, PaymentModel payment) {
+        final Label title = new Label((payment == null ? "Settle Up - " : "Edit Payment - ") + group.getName());
         title.setPadding(new Insets(12, 12, 0, 12));
 
         paidByBox.setItems(FXCollections.observableArrayList(group.getActiveMembers()));
         paidToBox.setItems(FXCollections.observableArrayList(group.getActiveMembers()));
         paymentMethodBox.setItems(FXCollections.observableArrayList(PaymentMethod.values()));
         amountField.setPromptText("12.34");
+        if (payment != null) {
+            paidByBox.setValue(payment.getPaidBy());
+            paidToBox.setValue(payment.getPaidTo());
+            paymentMethodBox.setValue(payment.getPaymentMethod());
+            amountField.setText(Money.format(payment.getAmountCents()));
+        }
 
         final VBox form = new VBox(2,
                 title,

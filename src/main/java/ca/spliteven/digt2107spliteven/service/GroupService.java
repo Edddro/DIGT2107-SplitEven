@@ -121,6 +121,24 @@ public class GroupService {
         notifyObservers();
     }
 
+    void updatePayment(GroupModel group, PaymentModel original, PaymentModel replacement) {
+        try {
+            dataRepository.updatePayment(group, original, replacement);
+        } catch (IOException error) {
+            throw new UncheckedIOException("Could not save payment", error);
+        }
+        notifyObservers();
+    }
+
+    void deletePayment(GroupModel group, PaymentModel payment) {
+        try {
+            dataRepository.deletePayment(group, payment);
+        } catch (IOException error) {
+            throw new UncheckedIOException("Could not delete payment", error);
+        }
+        notifyObservers();
+    }
+
     /** Every group, in the order they were created. The list cannot be modified. */
     public List<GroupModel> getGroups() {
         return dataRepository.getGroups();

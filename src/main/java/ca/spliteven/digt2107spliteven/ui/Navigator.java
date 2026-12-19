@@ -1,6 +1,7 @@
 package ca.spliteven.digt2107spliteven.ui;
 
 import ca.spliteven.digt2107spliteven.model.GroupModel;
+import ca.spliteven.digt2107spliteven.model.PaymentModel;
 import ca.spliteven.digt2107spliteven.service.BalanceService;
 import ca.spliteven.digt2107spliteven.service.ExpenseService;
 import ca.spliteven.digt2107spliteven.service.GroupService;
@@ -68,6 +69,21 @@ public class Navigator {
     public void showSpendingSummary(GroupModel group) {
         SpendingSummaryView view = new SpendingSummaryView(group);
         new SpendingSummaryController(new SpendingSummaryService(expenseService), view, this, group);
+        shell.setCenter(view.getRoot());
+    }
+
+    public void showPaymentHistory(GroupModel group, String confirmation) {
+        PaymentHistoryView view = new PaymentHistoryView(group, service.getPayments(group));
+        new PaymentHistoryController(paymentService, service, view, this, group);
+        if (confirmation != null) {
+            view.showConfirmation(confirmation);
+        }
+        shell.setCenter(view.getRoot());
+    }
+
+    public void showEditPayment(GroupModel group, PaymentModel payment) {
+        SettleUpView view = new SettleUpView(group, payment);
+        new SettleUpController(paymentService, view, this, group, payment);
         shell.setCenter(view.getRoot());
     }
 

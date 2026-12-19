@@ -36,6 +36,10 @@ public class PaymentModel {
         return paidTo;
     }
 
+    public boolean hasRemovedMember() {
+        return paidBy.isRemoved() || paidTo.isRemoved();
+    }
+
     public long getAmountCents() {
         return amountCents;
     }

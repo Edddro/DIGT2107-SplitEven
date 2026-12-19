@@ -3,17 +3,25 @@ package ca.spliteven.digt2107spliteven.ui;
 import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.model.PaymentModel;
 import ca.spliteven.digt2107spliteven.service.BalanceService;
+import ca.spliteven.digt2107spliteven.service.BalanceSummaryService;
 import ca.spliteven.digt2107spliteven.service.ExpenseService;
 import ca.spliteven.digt2107spliteven.service.GroupService;
 import ca.spliteven.digt2107spliteven.service.PaymentService;
 import ca.spliteven.digt2107spliteven.service.SpendingSummaryService;
 import javafx.scene.layout.BorderPane;
+import javafx.stage.FileChooser;
+import javafx.stage.Window;
+
+import java.io.File;
+import java.io.IOException;
+import java.time.LocalDate;
 
 public class Navigator {
     private final BorderPane shell;
     private final GroupService service;
     private final ExpenseService expenseService;
     private final BalanceService balanceService;
+    private final BalanceSummaryService balanceSummary;
     private final PaymentService paymentService;
     private final MainView mainView;
 
@@ -22,6 +30,7 @@ public class Navigator {
         this.service = service;
         this.expenseService = expenseService;
         this.balanceService = new BalanceService(expenseService);
+        this.balanceSummary = new BalanceSummaryService(balanceService);
         this.paymentService = new PaymentService(service, balanceService);
         this.mainView = new MainView(balanceService);
         service.addObserver(mainView);
@@ -54,7 +63,7 @@ public class Navigator {
         shell.setCenter(view.getRoot());
     }
 
-    public void showAddExpense(GroupModel group) {    // built fresh each time: an empty form
+    public void showAddExpense(GroupModel group) { // built fresh each time: an empty form
         AddExpenseView view = new AddExpenseView(group);
         new AddExpenseController(expenseService, view, this, group);
         shell.setCenter(view.getRoot());
@@ -66,10 +75,41 @@ public class Navigator {
         shell.setCenter(view.getRoot());
     }
 
+    public void saveBalanceSummary(GroupModel group) {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Save Balances");
+        chooser.setInitialFileName(summaryFileName(group));
+        chooser.getExtensionFilters().add(
+                new FileChooser.ExtensionFilter("Text files", "*.txt"));
+        Window owner = shell.getScene() == null ? null : shell.getScene().getWindow();
+        File chosen = chooser.showSaveDialog(owner);
+        try {
+            if (!balanceSummary.save(group, LocalDate.now(),
+                    chosen == null ? null : chosen.toPath())) {
+                return;
+            }
+        } catch (IOException error) {
+            mainView.update(service);
+            mainView.showProblem("Could not save balances: " + error.getMessage());
+            shell.setCenter(mainView.getRoot());
+            return;
+        }
+        showMain("Balances saved to " + chosen.getAbsolutePath());
+    }
+
     public void showSpendingSummary(GroupModel group) {
         SpendingSummaryView view = new SpendingSummaryView(group);
         new SpendingSummaryController(new SpendingSummaryService(expenseService), view, this, group);
         shell.setCenter(view.getRoot());
+    }
+
+    private static String summaryFileName(GroupModel group) {
+        String name = group.getName().trim().replaceAll("[\\\\/:*?\"<>|\\r\\n]", " ");
+        name = name.replaceAll(" +", " ").trim();
+        if (name.isEmpty()) {
+            name = "balances";
+        }
+        return name + " balances.txt";
     }
 
     public void showPaymentHistory(GroupModel group, String confirmation) {

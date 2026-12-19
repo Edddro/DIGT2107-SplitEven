@@ -1,6 +1,7 @@
 package ca.spliteven.digt2107spliteven.ui;
 
 import ca.spliteven.digt2107spliteven.model.GroupModel;
+import ca.spliteven.digt2107spliteven.model.PaymentModel;
 import ca.spliteven.digt2107spliteven.service.BalanceService;
 import ca.spliteven.digt2107spliteven.service.BalanceSummaryService;
 import ca.spliteven.digt2107spliteven.service.ExpenseService;
@@ -62,7 +63,7 @@ public class Navigator {
         shell.setCenter(view.getRoot());
     }
 
-    public void showAddExpense(GroupModel group) {    // built fresh each time: an empty form
+    public void showAddExpense(GroupModel group) { // built fresh each time: an empty form
         AddExpenseView view = new AddExpenseView(group);
         new AddExpenseController(expenseService, view, this, group);
         shell.setCenter(view.getRoot());
@@ -109,5 +110,26 @@ public class Navigator {
             name = "balances";
         }
         return name + " balances.txt";
+    }
+
+    public void showPaymentHistory(GroupModel group, String confirmation) {
+        PaymentHistoryView view = new PaymentHistoryView(group, service.getPayments(group));
+        new PaymentHistoryController(paymentService, service, view, this, group);
+        if (confirmation != null) {
+            view.showConfirmation(confirmation);
+        }
+        shell.setCenter(view.getRoot());
+    }
+
+    public void showEditPayment(GroupModel group, PaymentModel payment) {
+        SettleUpView view = new SettleUpView(group, payment);
+        new SettleUpController(paymentService, view, this, group, payment);
+        shell.setCenter(view.getRoot());
+    }
+
+    public void showExpenseHistory(GroupModel group) {
+        ExpenseHistoryView view = new ExpenseHistoryView(group);
+        new ExpenseHistoryController(expenseService, view, this, group);
+        shell.setCenter(view.getRoot());
     }
 }

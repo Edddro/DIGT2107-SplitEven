@@ -4,6 +4,7 @@ import ca.spliteven.digt2107spliteven.model.ExpenseModel;
 import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.model.MemberModel;
 import ca.spliteven.digt2107spliteven.model.PaymentMethod;
+import ca.spliteven.digt2107spliteven.service.ExpenseCategories;
 import ca.spliteven.digt2107spliteven.service.ExpenseField;
 import ca.spliteven.digt2107spliteven.service.ExpenseInput;
 import ca.spliteven.digt2107spliteven.service.Money;
@@ -47,9 +48,6 @@ public class AddExpenseView {
 
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("d MMM yyyy");
 
-    private static final List<String> CATEGORIES = new ArrayList<>(java.util.Arrays.asList(
-            "Food", "Groceries", "Rent", "Utilities", "Transport", "Entertainment", "Other"));
-
     private final GroupModel group;
     private final BorderPane root = new BorderPane();
 
@@ -79,7 +77,7 @@ public class AddExpenseView {
 
         paidByBox.setItems(FXCollections.observableArrayList(group.getActiveMembers()));
         paymentMethodBox.setItems(FXCollections.observableArrayList(PaymentMethod.values()));
-        categoryBox.setItems(FXCollections.observableArrayList(CATEGORIES));
+        categoryBox.setItems(FXCollections.observableArrayList(ExpenseCategories.all()));
         splitMethodBox.setItems(FXCollections.observableArrayList(SplitMethod.values()));
         splitMethodBox.setValue(SplitMethod.EQUAL);
         splitMethodBox.valueProperty().addListener(new ChangeListener<SplitMethod>() {

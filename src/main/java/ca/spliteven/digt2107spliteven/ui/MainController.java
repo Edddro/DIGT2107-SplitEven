@@ -51,8 +51,14 @@ public class MainController {
                 navigator.showSpendingSummary(group);
             }
         });
+
+        view.getPaymentHistory().setOnAction(event -> {
+            final GroupModel group = view.getSelectedGroup();
+            if (group != null) {
+                navigator.showPaymentHistory(group, null);
+            }
+        });
+
     }
-
-
 
 }

@@ -35,7 +35,10 @@ public final class SplitCalculator {
             for (MemberModel member : members) {
                 String value = values.get(member);
                 if (!Money.isValidAmount(value)) {
-                    throw new IllegalArgumentException("Enter a valid amount for each selected member");
+                    // Same hint as the amount field, so "1,00" is explained rather than just refused.
+                    throw new IllegalArgumentException(Money.hasMisplacedComma(value)
+                            ? "Put commas between groups of three digits, like 1,000.00"
+                            : "Enter a valid amount for each selected member");
                 }
                 long cents;
                 try {
@@ -48,8 +51,7 @@ public final class SplitCalculator {
             }
             BigInteger difference = BigInteger.valueOf(total).subtract(sum);
             if (difference.signum() != 0) {
-                String amount = new BigDecimal(difference.abs(), 2).toPlainString();
-                throw new IllegalArgumentException("Shares are $" + amount
+                throw new IllegalArgumentException("Shares are $" + Money.format(difference.abs())
                         + (difference.signum() > 0 ? " below" : " above") + " the total");
             }
             return shares;

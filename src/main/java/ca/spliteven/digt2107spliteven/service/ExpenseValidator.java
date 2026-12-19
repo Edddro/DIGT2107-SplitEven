@@ -4,8 +4,9 @@ import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.model.MemberModel;
 
 import java.util.ArrayList;
-import java.util.List;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -35,13 +36,14 @@ public class ExpenseValidator {
     public ValidationResult validate(GroupModel group, ExpenseInput input) {
         List<ValidationError> errors = new ArrayList<>();
 
-        checkAmount(input, errors);
+        Long amountCents = checkAmount(input, errors);
         checkPaidBy(group, input, errors);
         checkPaymentMethod(input, errors);
         checkDate(input, errors);
         checkCategory(input, errors);
         checkSharedBy(group, input, errors);
 
+        Map<MemberModel, Long> shares = null;
         boolean canCheckSplit = true;
         for (ValidationError error : errors) {
             if (error.getField() == ExpenseField.AMOUNT || error.getField() == ExpenseField.SHARED_BY) {
@@ -51,48 +53,52 @@ public class ExpenseValidator {
         }
         if (canCheckSplit) {
             try {
-                SplitCalculator.calculate(Money.parseToCents(input.getAmountText()),
+                shares = SplitCalculator.calculate(amountCents,
                         input.getSharedBy(), input.getSplitMethod(), input.getSplitValues());
             } catch (IllegalArgumentException invalidSplit) {
                 errors.add(new ValidationError(ExpenseField.SPLIT, invalidSplit.getMessage()));
             }
         }
-        return new ValidationResult(errors);
+        return new ValidationResult(errors, amountCents, shares);
     }
 
-    private void checkAmount(ExpenseInput input, List<ValidationError> errors) {
+    private Long checkAmount(ExpenseInput input, List<ValidationError> errors) {
         String amountText = input.getAmountText();
         if (amountText == null || amountText.trim().isEmpty()) {
             errors.add(new ValidationError(ExpenseField.AMOUNT, "Enter an amount"));
-            return;
+            return null;
         }
         if (!Money.isValidAmount(amountText)) {
-            String cleanedAmount = amountText.trim();
-            if (cleanedAmount.startsWith("$")) {
-                cleanedAmount = cleanedAmount.substring(1).trim();
-            }
             String message;
-            if (cleanedAmount.matches("-\\d+(\\.\\d{1,2})?")) {
+            if (Money.isNegative(amountText)) {
                 message = "Amount must be greater than $0.00";
-            } else if (cleanedAmount.matches("\\d+\\.\\d{3,}")) {
+            } else if (Money.hasTooManyDecimals(amountText)) {
                 message = "Use at most two decimal places";
+            } else if (Money.hasMisplacedComma(amountText)) {
+                message = "Put commas between groups of three digits, like 1,000.00";
             } else {
                 message = "Enter a valid amount";
             }
             errors.add(new ValidationError(ExpenseField.AMOUNT, message));
-            return;
+            return null;
         }
         long cents;
         try {
             cents = Money.parseToCents(amountText);
         } catch (ArithmeticException tooBig) {
-            errors.add(new ValidationError(ExpenseField.AMOUNT, "That amount is too large."));
-            return;
+            cents = Long.MAX_VALUE; // too big for a long, so certainly over the maximum
+        }
+        if (cents > Money.MAX_AMOUNT_CENTS) {
+            errors.add(new ValidationError(ExpenseField.AMOUNT,
+                    "Amount cannot be more than $" + Money.format(Money.MAX_AMOUNT_CENTS)));
+            return null;
         }
         if (cents <= 0) {
             errors.add(new ValidationError(ExpenseField.AMOUNT,
                     "Amount must be greater than $0.00"));
+            return null;
         }
+        return cents;
     }
 
     private void checkPaidBy(GroupModel group, ExpenseInput input, List<ValidationError> errors) {

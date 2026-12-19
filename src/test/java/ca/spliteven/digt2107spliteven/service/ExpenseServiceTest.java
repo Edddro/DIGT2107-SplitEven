@@ -226,4 +226,78 @@ class ExpenseServiceTest {
         assertFalse(result.isValid());
         assertEquals(0, expenseService.countFor(group));
     }
+
+    @Test
+    @DisplayName("An expense amount with commas is saved at the same value")
+    void expenseAmountWithCommasIsSaved() {
+        ValidationResult result = expenseService.add(group,
+                standardExpense("1,200.00", "Rent", members));
+
+        assertTrue(result.isValid());
+        assertEquals(120000L, expenseService.expensesFor(group).get(0).getAmountCents());
+    }
+
+    @Test
+    @DisplayName("An expense amount with misplaced commas is refused")
+    void expenseAmountWithMisplacedCommasIsRefused() {
+        ValidationResult result = expenseService.add(group,
+                standardExpense("12,00.00", "Rent", members));
+
+        assertFalse(result.isValid());
+        assertEquals("Put commas between groups of three digits, like 1,000.00",
+                result.messageFor(ExpenseField.AMOUNT));
+        assertEquals(0, expenseService.countFor(group));
+    }
+
+    @Test
+    @DisplayName("Custom share amounts with commas are saved at the same value")
+    void customSharesWithCommasAreSaved() {
+        ExpenseInput rent = new ExpenseInput("3,000.00", claire, PaymentMethod.DEBIT,
+                LocalDate.of(2026, 12, 1), "Rent", "", members, SplitMethod.AMOUNT,
+                Map.of(claire, "1,500.00", adam, "1,000.00", francis, "500"));
+
+        assertTrue(expenseService.add(group, rent).isValid());
+        assertEquals(Map.of(claire, 150000L, adam, 100000L, francis, 50000L),
+                expenseService.expensesFor(group).get(0).getShares());
+    }
+
+    @Test
+    @DisplayName("A custom share with misplaced commas gets the comma hint, not a generic error")
+    void customShareWithMisplacedCommasIsExplained() {
+        for (String value : Arrays.asList("1,00", "10,00.00")) {
+            ExpenseInput invalid = new ExpenseInput("10.00", claire, PaymentMethod.DEBIT,
+                    LocalDate.of(2026, 10, 20), "Groceries", "", members,
+                    SplitMethod.AMOUNT, Map.of(claire, value, adam, "0", francis, "0"));
+            ValidationResult result = expenseService.add(group, invalid);
+
+            assertFalse(result.isValid());
+            assertEquals("Put commas between groups of three digits, like 1,000.00",
+                    result.messageFor(ExpenseField.SPLIT), value + " should get the comma hint");
+        }
+        assertEquals(0, expenseService.countFor(group));
+    }
+
+    @Test
+    @DisplayName("An expense of exactly $1,000,000.00 is allowed")
+    void expenseAtTheMaximumIsSaved() {
+        ValidationResult result = expenseService.add(group,
+                standardExpense("1,000,000.00", "Rent", members));
+
+        assertTrue(result.isValid());
+        assertEquals(100000000L, expenseService.expensesFor(group).get(0).getAmountCents());
+    }
+
+    @Test
+    @DisplayName("An expense over $1,000,000.00 is refused, however large")
+    void expenseOverTheMaximumIsRefused() {
+        for (String amount : Arrays.asList("1,000,000.01", "99999999999999999999")) {
+            ValidationResult result = expenseService.add(group,
+                    standardExpense(amount, "Rent", members));
+
+            assertFalse(result.isValid(), amount + " should be refused");
+            assertEquals("Amount cannot be more than $1,000,000.00",
+                    result.messageFor(ExpenseField.AMOUNT));
+        }
+        assertEquals(0, expenseService.countFor(group));
+    }
 }

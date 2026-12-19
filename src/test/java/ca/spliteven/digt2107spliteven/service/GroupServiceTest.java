@@ -45,12 +45,12 @@ public class GroupServiceTest {
     @DisplayName("TC-003 Add a member")
     void tc003_addMember() {
         groupService.addGroup(group);
-        groupService.addMember(group, new MemberModel("Ana"));
+        groupService.addMember(group, new MemberModel("Claire"));
 
         List<MemberModel> members = groupService.getGroups().get(0).getMembers();
 
         assertEquals(1, members.size());
-        assertEquals("Ana", members.get(0).getName());
+        assertEquals("Claire", members.get(0).getName());
         assertNotNull(members.get(0).getId());
     }
 
@@ -58,14 +58,14 @@ public class GroupServiceTest {
     @DisplayName("TC-004 Two members with the same name")
     void tc004_twoMembersWithTheSameName() {
         groupService.addGroup(group);
-        groupService.addMember(group, new MemberModel("Ana"));
-        groupService.addMember(group, new MemberModel("Ana"));
+        groupService.addMember(group, new MemberModel("Claire"));
+        groupService.addMember(group, new MemberModel("Claire"));
 
         List<MemberModel> members = groupService.getGroups().get(0).getMembers();
 
         assertEquals(2, members.size());
-        assertEquals("Ana", members.get(0).getName());
-        assertEquals("Ana", members.get(1).getName());
+        assertEquals("Claire", members.get(0).getName());
+        assertEquals("Claire", members.get(1).getName());
         assertNotEquals(members.get(0).getId(), members.get(1).getId());
     }
 

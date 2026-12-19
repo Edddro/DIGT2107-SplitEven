@@ -29,7 +29,13 @@ public class ExpenseService {
             return result;
         }
 
-        final long amountCents = Money.parseToCents(input.getAmountText());
+        if (!result.getCalculatedAmountCents().isPresent()) {
+            throw new IllegalStateException("A valid expense must have a parsed amount");
+        }
+        final long amountCents = result.getCalculatedAmountCents().getAsLong();
+        if (!result.getCalculatedShares().isPresent()) {
+            throw new IllegalStateException("A valid expense must have calculated shares");
+        }
         ExpenseModel expense = new ExpenseModel(
                 amountCents,
                 input.getPaymentMethod(),
@@ -38,8 +44,7 @@ public class ExpenseService {
                 input.getNote(),
                 input.getPaidBy(),
                 input.getSharedBy(),
-                SplitCalculator.calculate(amountCents,
-                        input.getSharedBy(), input.getSplitMethod(), input.getSplitValues()));
+                result.getCalculatedShares().get());
 
         groupService.addExpense(group, expense);
         return result;
@@ -49,6 +54,11 @@ public class ExpenseService {
     public List<ExpenseModel> expensesFor(GroupModel group) {
         Objects.requireNonNull(group, "group");
         return groupService.expensesFor(group);
+    }
+
+    public List<ExpenseModel> expensesFor(GroupModel group, ExpenseFilter filter) {
+        Objects.requireNonNull(filter, "filter");
+        return filter.apply(expensesFor(group));
     }
 
     public int countFor(GroupModel group) {

@@ -179,6 +179,26 @@ class ExpenseEditTest {
                 "the $60.00 edit should come back, not the stale $30.00 copy");
     }
 
+    @Test
+    @DisplayName("TC-039 An edit saves the shares the validator calculated, not a second calculation")
+    void editReusesTheValidatedShares() {
+        // A validator that reports a different split from the equal one the input asks for,
+        // so the saved shares show which calculation update used.
+        final Map<MemberModel, Long> validatedShares = Map.of(claire, 1200L, adam, 900L, francis, 900L);
+        final ExpenseValidator validator = new ExpenseValidator() {
+            @Override
+            public ValidationResult validate(GroupModel group, ExpenseInput input) {
+                final ValidationResult checked = super.validate(group, input);
+                return new ValidationResult(checked.getErrors(), 3000L, validatedShares);
+            }
+        };
+        final ExpenseService service = new ExpenseService(groupService, validator);
+
+        assertTrue(service.update(group, onlyExpense(), expenseOf("30.00")).isValid());
+
+        assertEquals(validatedShares, onlyExpense().getShares());
+    }
+
     /** Settles a member's debt to Claire with a payment, then removes them (GE-005). */
     private void settleAndRemove(MemberModel member) {
         final PaymentService payments = new PaymentService(groupService, balanceService);

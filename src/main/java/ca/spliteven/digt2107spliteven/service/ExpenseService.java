@@ -75,7 +75,11 @@ public class ExpenseService {
             return result;
         }
 
-        final long amountCents = Money.parseToCents(input.getAmountText());
+        // Reuse what the validator already worked out, as add does (#13).
+        final long amountCents = result.getCalculatedAmountCents().orElseThrow(
+                () -> new IllegalStateException("A valid expense must have a parsed amount"));
+        final Map<MemberModel, Long> shares = result.getCalculatedShares().orElseThrow(
+                () -> new IllegalStateException("A valid expense must have calculated shares"));
         ExpenseModel edited = new ExpenseModel(
                 existing.getId(),
                 existing.getCreationTime(),
@@ -86,8 +90,7 @@ public class ExpenseService {
                 input.getNote(),
                 input.getPaidBy(),
                 input.getSharedBy(),
-                SplitCalculator.calculate(amountCents,
-                        input.getSharedBy(), input.getSplitMethod(), input.getSplitValues()));
+                shares);
 
         groupService.updateExpense(group, existing, edited);
         return result;

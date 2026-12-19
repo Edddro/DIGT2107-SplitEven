@@ -2,8 +2,6 @@ package ca.spliteven.digt2107spliteven.ui;
 
 import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.service.GroupService;
-import javafx.event.ActionEvent;
-import javafx.event.EventHandler;
 
 public class MainController {
 
@@ -39,13 +37,18 @@ public class MainController {
                 navigator.showSettleUp(group);
             }
         });
-        view.getSummary().setOnAction(new EventHandler<ActionEvent>() {
-            @Override
-            public void handle(ActionEvent event) {
-                final GroupModel group = view.getSelectedGroup();
-                if (group != null) {
-                    navigator.showSpendingSummary(group);
-                }
+
+        view.getSaveSummary().setOnAction(event -> {
+            final GroupModel group = view.getSelectedGroup();
+            if (group != null) {
+                navigator.saveBalanceSummary(group);
+            }
+        });
+
+        view.getSummary().setOnAction(event -> {
+            final GroupModel group = view.getSelectedGroup();
+            if (group != null) {
+                navigator.showSpendingSummary(group);
             }
         });
     }

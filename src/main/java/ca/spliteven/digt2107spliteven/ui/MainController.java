@@ -2,6 +2,7 @@ package ca.spliteven.digt2107spliteven.ui;
 
 import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.service.GroupService;
+import javafx.event.ActionEvent;
 
 public class MainController {
 
@@ -59,6 +60,14 @@ public class MainController {
             }
         });
 
+        view.getExpenseHistory().setOnAction(event -> {
+            final GroupModel group = view.getSelectedGroup();
+            if (group != null) {
+                navigator.showExpenseHistory(group);
+            }
+        });
     }
+
+}}
 
 }

@@ -4,13 +4,17 @@ import ca.spliteven.digt2107spliteven.model.GroupModel;
 import ca.spliteven.digt2107spliteven.model.MemberModel;
 import ca.spliteven.digt2107spliteven.model.PaymentMethod;
 import ca.spliteven.digt2107spliteven.model.PaymentModel;
+import ca.spliteven.digt2107spliteven.storage.AppData;
 import ca.spliteven.digt2107spliteven.storage.CsvStorage;
+import ca.spliteven.digt2107spliteven.storage.Storage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -20,6 +24,8 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PaymentServiceTest {
@@ -145,9 +151,9 @@ class PaymentServiceTest {
         assertEquals(1500L, balanceService.amountOwed(group, francis, adam));
         assertEquals(1400L, balanceService.amountOwed(group, francis, claire));
 
-        PaymentValidation overAna = paymentService.add(group,
+        PaymentValidation overClaire = paymentService.add(group,
                 payment(francis, claire, PaymentMethod.E_TRANSFER, "14.01"));
-        assertEquals("Amount cannot be more than $14.00", overAna.messageFor(PaymentField.AMOUNT));
+        assertEquals("Amount cannot be more than $14.00", overClaire.messageFor(PaymentField.AMOUNT));
         assertEquals(0, groupService.getPayments(group).size());
 
         assertTrue(paymentService.add(group,
@@ -316,5 +322,193 @@ class PaymentServiceTest {
             }
         }
         throw new AssertionError("missing member " + name);
+    }
+
+    @Test
+    @DisplayName("TC-054 Edit a payment and balances update")
+    void tc054_editPaymentAndBalancesUpdate() {
+        addSharedExpense();
+        assertTrue(paymentService.add(group, payment(adam, claire, PaymentMethod.CASH, "4.00")).isValid());
+        PaymentModel original = groupService.getPayments(group).get(0);
+        assertTrue(paymentService.add(group, payment(adam, claire, PaymentMethod.CASH, "3.00")).isValid());
+        PaymentModel other = groupService.getPayments(group).get(1);
+
+        assertTrue(paymentService.update(group, original,
+                payment(adam, claire, PaymentMethod.DEBIT, "7.00")).isValid());
+        assertEquals(0L, balanceService.balancesFor(group).get(adam));
+        assertSame(other, groupService.getPayments(group).get(1));
+        assertEquals(PaymentMethod.DEBIT, groupService.getPayments(group).get(0).getPaymentMethod());
+    }
+
+    @Test
+    @DisplayName("TC-056 An invalid payment edit is refused")
+    void tc056_invalidPaymentEditIsRefused() {
+        addSharedExpense();
+        assertTrue(paymentService.add(group, payment(adam, claire, PaymentMethod.CASH, "4.00")).isValid());
+        PaymentModel original = groupService.getPayments(group).get(0);
+        assertTrue(paymentService.add(group, payment(adam, claire, PaymentMethod.CASH, "3.00")).isValid());
+
+        assertEquals("Amount cannot be more than $7.00", paymentService.update(group, original,
+                payment(adam, claire, PaymentMethod.CASH, "7.01")).messageFor(PaymentField.AMOUNT));
+        assertEquals("A member cannot pay themselves.", paymentService.update(group, original,
+                payment(adam, adam, PaymentMethod.CASH, "1.00")).messageFor(PaymentField.PAID_TO));
+        assertEquals("Choose a payment method", paymentService.update(group, original,
+                payment(adam, claire, null, "1.00")).messageFor(PaymentField.PAYMENT_METHOD));
+
+        assertSame(original, groupService.getPayments(group).get(0));
+        assertEquals(-300L, balanceService.balancesFor(group).get(adam));
+    }
+
+    @Test
+    @DisplayName("TC-081 Payments cannot be deleted from another group or after replacement")
+    void tc081_paymentCannotBeDeletedFromWrongGroupOrAfterReplacement() {
+        addSharedExpense();
+        assertTrue(paymentService.add(group, payment(adam, claire, PaymentMethod.CASH, "4.00")).isValid());
+        PaymentModel original = groupService.getPayments(group).get(0);
+        GroupModel anotherGroup = new GroupModel("Other");
+        groupService.addGroup(anotherGroup);
+        assertThrows(IllegalArgumentException.class, new Executable() {
+            @Override
+            public void execute() {
+                paymentService.delete(anotherGroup, original);
+            }
+        });
+        assertSame(original, groupService.getPayments(group).get(0));
+        assertTrue(paymentService.update(group, original,
+                payment(adam, claire, PaymentMethod.DEBIT, "5.00")).isValid());
+        assertThrows(IllegalArgumentException.class, new Executable() {
+            @Override
+            public void execute() {
+                paymentService.delete(group, original);
+            }
+        });
+        assertEquals(1, groupService.getPayments(group).size());
+        assertEquals(500L, groupService.getPayments(group).get(0).getAmountCents());
+    }
+
+    @Test
+    @DisplayName("Payments involving removed members cannot be edited or deleted")
+    void paymentsWithRemovedPayerOrReceiverCannotBeChanged() {
+        addSharedExpense();
+        assertTrue(paymentService.add(group, payment(adam, claire, PaymentMethod.CASH, "10.00")).isValid());
+        assertTrue(paymentService.add(group, payment(francis, claire, PaymentMethod.CASH, "10.00")).isValid());
+        final PaymentModel removedPayerPayment = groupService.getPayments(group).get(0);
+        final PaymentModel removedReceiverPayment = groupService.getPayments(group).get(1);
+
+        List<PaymentModel> originals = List.of(removedPayerPayment, removedReceiverPayment);
+        List<MemberModel> membersToRemove = List.of(adam, claire);
+        for (int index = 0; index < originals.size(); index++) {
+            groupService.saveGroupChanges(group, group.getName(), List.of(), List.of(membersToRemove.get(index)));
+            Map<MemberModel, Long> balancesBefore = balanceService.balancesFor(group);
+            final PaymentModel original = originals.get(index);
+            IllegalArgumentException editError = assertThrows(IllegalArgumentException.class, new Executable() {
+                @Override
+                public void execute() {
+                    paymentService.update(group, original, payment(francis, claire, PaymentMethod.CASH, "1.00"));
+                }
+            });
+            assertEquals("Payments involving removed members cannot be edited or deleted.", editError.getMessage());
+            IllegalArgumentException deleteError = assertThrows(IllegalArgumentException.class, new Executable() {
+                @Override
+                public void execute() {
+                    paymentService.delete(group, original);
+                }
+            });
+            assertEquals(editError.getMessage(), deleteError.getMessage());
+            assertEquals(originals, groupService.getPayments(group));
+            assertEquals(balancesBefore, balanceService.balancesFor(group));
+        }
+    }
+
+    @Test
+    @DisplayName("TC-054 Edit a payment and balances update")
+    void tc054_changingPeopleUsesTheirBalancesWithoutTheOldPayment() {
+        addSharedExpense();
+        assertTrue(paymentService.add(group, payment(adam, claire, PaymentMethod.CASH, "10.00")).isValid());
+        PaymentModel original = groupService.getPayments(group).get(0);
+        assertTrue(paymentService.update(group, original,
+                payment(francis, claire, PaymentMethod.DEBIT, "8.00")).isValid());
+        assertEquals(-1000L, balanceService.balancesFor(group).get(adam));
+        assertEquals(-200L, balanceService.balancesFor(group).get(francis));
+        assertEquals(1200L, balanceService.balancesFor(group).get(claire));
+    }
+
+    @Test
+    @DisplayName("TC-055 Delete a payment and balances update")
+    void tc055_editAndDeletePersist(@TempDir Path directory) throws IOException {
+        GroupService groups = new GroupService(new CsvStorage(directory));
+        GroupModel savedGroup = new GroupModel("Home");
+        MemberModel payer = new MemberModel("Adam");
+        MemberModel receiver = new MemberModel("Claire");
+        savedGroup.addMember(payer);
+        savedGroup.addMember(receiver);
+        groups.addGroup(savedGroup);
+        ExpenseService expenses = new ExpenseService(groups);
+        assertTrue(expenses.add(savedGroup, new ExpenseInput("20.00", receiver, PaymentMethod.CASH,
+                LocalDate.of(2026, 10, 20), "Food", "", List.of(payer, receiver))).isValid());
+        PaymentService payments = new PaymentService(groups, new BalanceService(expenses));
+        assertTrue(payments.add(savedGroup, payment(payer, receiver, PaymentMethod.CASH, "10.00")).isValid());
+        assertTrue(payments.update(savedGroup, groups.getPayments(savedGroup).get(0),
+                payment(payer, receiver, PaymentMethod.DEBIT, "6.00")).isValid());
+
+        GroupService reloaded = new GroupService(new CsvStorage(directory));
+        GroupModel loaded = reloaded.getGroups().get(0);
+        PaymentModel edited = reloaded.getPayments(loaded).get(0);
+        BalanceService balances = new BalanceService(new ExpenseService(reloaded));
+        assertEquals(600L, edited.getAmountCents());
+        assertEquals(PaymentMethod.DEBIT, edited.getPaymentMethod());
+        assertEquals(-400L, balances.balancesFor(loaded).get(edited.getPaidBy()));
+        new PaymentService(reloaded, balances).delete(loaded, edited);
+
+        GroupService afterDelete = new GroupService(new CsvStorage(directory));
+        GroupModel finalGroup = afterDelete.getGroups().get(0);
+        assertTrue(afterDelete.getPayments(finalGroup).isEmpty());
+        assertEquals(-1000L, new BalanceService(new ExpenseService(afterDelete))
+                .balancesFor(finalGroup).get(finalGroup.getMembers().get(0)));
+    }
+
+    @Test
+    @DisplayName("TC-078 Payment changes roll back when storage fails")
+    void tc078_failedSaveRollsBackEditAndDeleteWithoutNotifying() throws IOException {
+        class FailingStorage implements Storage {
+            boolean fail;
+            public AppData load() { return AppData.empty(); }
+            public void save(AppData data) throws IOException {
+                if (fail) throw new IOException("disk full");
+            }
+        }
+        FailingStorage storage = new FailingStorage();
+        GroupService groups = new GroupService(storage);
+        groups.addGroup(group);
+        ExpenseService expenses = new ExpenseService(groups);
+        assertTrue(expenses.add(group, new ExpenseInput("30.00", claire, PaymentMethod.CASH,
+                LocalDate.of(2026, 10, 20), "Food", "", List.of(claire, adam, francis))).isValid());
+        BalanceService balances = new BalanceService(expenses);
+        PaymentService payments = new PaymentService(groups, balances);
+        assertTrue(payments.add(group, payment(adam, claire, PaymentMethod.CASH, "5.00")).isValid());
+        PaymentModel original = groups.getPayments(group).get(0);
+        int[] notifications = {0};
+        groups.addObserver(new Observer() {
+            @Override
+            public void update(GroupService service) {
+                notifications[0]++;
+            }
+        });
+        storage.fail = true;
+        assertThrows(UncheckedIOException.class, new Executable() {
+            @Override
+            public void execute() {
+                payments.update(group, original, payment(adam, claire, PaymentMethod.DEBIT, "6.00"));
+            }
+        });
+        assertThrows(UncheckedIOException.class, new Executable() {
+            @Override
+            public void execute() {
+                payments.delete(group, original);
+            }
+        });
+        assertSame(original, groups.getPayments(group).get(0));
+        assertEquals(-500L, balances.balancesFor(group).get(adam));
+        assertEquals(0, notifications[0]);
     }
 }

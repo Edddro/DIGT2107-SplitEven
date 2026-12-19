@@ -35,7 +35,10 @@ public final class SplitCalculator {
             for (MemberModel member : members) {
                 String value = values.get(member);
                 if (!Money.isValidAmount(value)) {
-                    throw new IllegalArgumentException("Enter a valid amount for each selected member");
+                    // Same hint as the amount field, so "1,00" is explained rather than just refused.
+                    throw new IllegalArgumentException(Money.hasMisplacedComma(value)
+                            ? "Put commas between groups of three digits, like 1,000.00"
+                            : "Enter a valid amount for each selected member");
                 }
                 long cents;
                 try {

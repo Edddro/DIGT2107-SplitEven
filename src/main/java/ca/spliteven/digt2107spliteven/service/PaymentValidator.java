@@ -75,15 +75,13 @@ public class PaymentValidator {
             return false;
         }
         if (!Money.isValidAmount(amountText)) {
-            String cleanedAmount = amountText.trim();
-            if (cleanedAmount.startsWith("$")) {
-                cleanedAmount = cleanedAmount.substring(1).trim();
-            }
             String message;
-            if (cleanedAmount.matches("-\\d+(\\.\\d{1,2})?")) {
+            if (Money.isNegative(amountText)) {
                 message = "Amount must be greater than $0.00";
-            } else if (cleanedAmount.matches("\\d+\\.\\d{3,}")) {
+            } else if (Money.hasTooManyDecimals(amountText)) {
                 message = "Use at most two decimal places";
+            } else if (Money.hasMisplacedComma(amountText)) {
+                message = "Put commas between groups of three digits, like 1,000.00";
             } else {
                 message = "Enter a valid amount";
             }
@@ -94,7 +92,11 @@ public class PaymentValidator {
         try {
             cents = Money.parseToCents(amountText);
         } catch (ArithmeticException tooBig) {
-            errors.add(new PaymentError(PaymentField.AMOUNT, "That amount is too large."));
+            cents = Long.MAX_VALUE;   // too big for a long, so certainly over the maximum
+        }
+        if (cents > Money.MAX_AMOUNT_CENTS) {
+            errors.add(new PaymentError(PaymentField.AMOUNT,
+                    "Amount cannot be more than $" + Money.format(Money.MAX_AMOUNT_CENTS)));
             return false;
         }
         if (cents <= 0) {

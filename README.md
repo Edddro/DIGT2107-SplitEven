@@ -31,6 +31,12 @@ and end date. Category totals use full expense amounts; member totals use each
 person's saved share, not the amount they paid. Payments are not expenses and
 are excluded. Members without a share in the period are shown as $0.00.
 
+Select a group and open Payment History to edit or delete a recorded payment.
+Edits follow the same validation as new payments, with the original payment
+excluded when calculating the amount owed. Deletion requires confirmation.
+Balances are recalculated after either change. Payments involving a removed
+member remain in the history and cannot be edited or deleted.
+
 ## Running tests
 
 Run the unit tests from the project directory with `sh mvnw clean test`. On

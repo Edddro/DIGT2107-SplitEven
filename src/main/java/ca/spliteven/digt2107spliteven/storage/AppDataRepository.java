@@ -52,19 +52,26 @@ public class AppDataRepository {
     }
 
     /**
-     * Renames a group and adds new members in one save. If the save fails, the old name
-     * comes back and the new members are taken out again.
+     * Renames a group, adds new members and removes others in one save. If the save fails,
+     * all three are undone.
      */
-    public void updateGroup(GroupModel group, String newName, List<MemberModel> newMembers)
-            throws IOException {
+    public void updateGroup(GroupModel group, String newName, List<MemberModel> newMembers,
+            List<MemberModel> removedMembers) throws IOException {
         requireKnownGroup(group);
         final List<MemberModel> added = List.copyOf(newMembers);   // also refuses null members
+        final List<MemberModel> removed = List.copyOf(removedMembers);
         final String oldName = group.getName();
         group.rename(newName);                                     // refuses a blank name before any change
         for (MemberModel member : added) {
             group.addMember(member);
         }
+        for (MemberModel member : removed) {
+            member.setRemoved(true);
+        }
         saveOrRollback(() -> {
+            for (MemberModel member : removed) {
+                member.setRemoved(false);
+            }
             group.getMembers().removeAll(added);
             group.rename(oldName);
         });
@@ -82,6 +89,39 @@ public class AppDataRepository {
         List<PaymentModel> payments = appData.paymentsFor(group);
         payments.add(Objects.requireNonNull(payment));
         saveOrRollback(() -> payments.remove(payment));
+    }
+
+    public void updatePayment(GroupModel group, PaymentModel original, PaymentModel replacement)
+            throws IOException {
+        requireKnownGroup(group);
+        List<PaymentModel> payments = appData.paymentsFor(group);
+        int index = payments.indexOf(Objects.requireNonNull(original));
+        if (index < 0) {
+            throw new IllegalArgumentException("Payment is not in this group");
+        }
+        payments.set(index, Objects.requireNonNull(replacement));
+        saveOrRollback(new Runnable() {
+            @Override
+            public void run() {
+                payments.set(index, original);
+            }
+        });
+    }
+
+    public void deletePayment(GroupModel group, PaymentModel payment) throws IOException {
+        requireKnownGroup(group);
+        List<PaymentModel> payments = appData.paymentsFor(group);
+        int index = payments.indexOf(Objects.requireNonNull(payment));
+        if (index < 0) {
+            throw new IllegalArgumentException("Payment is not in this group");
+        }
+        payments.remove(index);
+        saveOrRollback(new Runnable() {
+            @Override
+            public void run() {
+                payments.add(index, payment);
+            }
+        });
     }
 
     private void saveOrRollback(Runnable rollback) throws IOException {

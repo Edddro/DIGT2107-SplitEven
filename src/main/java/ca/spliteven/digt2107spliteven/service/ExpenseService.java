@@ -2,6 +2,7 @@ package ca.spliteven.digt2107spliteven.service;
 
 import ca.spliteven.digt2107spliteven.model.ExpenseModel;
 import ca.spliteven.digt2107spliteven.model.GroupModel;
+import ca.spliteven.digt2107spliteven.model.MemberModel;
 import ca.spliteven.digt2107spliteven.model.PaymentModel;
 
 import java.util.*;
@@ -48,6 +49,82 @@ public class ExpenseService {
 
         groupService.addExpense(group, expense);
         return result;
+    }
+
+    public ValidationResult update(GroupModel group, ExpenseModel existing, ExpenseInput input) {
+        Objects.requireNonNull(group, "group");
+        Objects.requireNonNull(existing, "existing");
+        Objects.requireNonNull(input, "input");
+
+        final MemberModel removed = removedMemberIn(group, existing);
+        if (removed != null) {
+            final ExpenseField field = removed.getId().equals(existing.getPaidBy().getId())
+                    ? ExpenseField.PAID_BY
+                    : ExpenseField.SHARED_BY;
+            return new ValidationResult(List.of(new ValidationError(field, lockedMessage(removed))));
+        }
+
+        ValidationResult result = validator.validate(group, input);
+        if (!result.isValid()) {
+            return result;
+        }
+
+        final long amountCents = result.getCalculatedAmountCents().orElseThrow(
+                () -> new IllegalStateException("A valid expense must have a parsed amount"));
+        final Map<MemberModel, Long> shares = result.getCalculatedShares().orElseThrow(
+                () -> new IllegalStateException("A valid expense must have calculated shares"));
+        ExpenseModel edited = new ExpenseModel(
+                existing.getId(),
+                existing.getCreationTime(),
+                amountCents,
+                input.getPaymentMethod(),
+                input.getDate(),
+                input.getCategory(),
+                input.getNote(),
+                input.getPaidBy(),
+                input.getSharedBy(),
+                shares);
+
+        groupService.updateExpense(group, existing, edited);
+        return result;
+    }
+
+    public boolean delete(GroupModel group, ExpenseModel expense) {
+        Objects.requireNonNull(group, "group");
+        Objects.requireNonNull(expense, "expense");
+        if (removedMemberIn(group, expense) != null) {
+            return false;
+        }
+        groupService.deleteExpense(group, expense);
+        return true;
+    }
+
+    public static MemberModel removedMemberIn(GroupModel group, ExpenseModel expense) {
+        Objects.requireNonNull(group, "group");
+        Objects.requireNonNull(expense, "expense");
+        final List<MemberModel> involved = new ArrayList<>();
+        involved.add(expense.getPaidBy());
+        involved.addAll(expense.getSharedBy());
+        for (MemberModel member : involved) {
+            if (isRemoved(group, member)) {
+                return member;
+            }
+        }
+        return null;
+    }
+
+    public static String lockedMessage(MemberModel removed) {
+        return removed.getName() + " was removed from this group, so this expense can't be"
+                + " edited or deleted.";
+    }
+
+    private static boolean isRemoved(GroupModel group, MemberModel member) {
+        for (MemberModel candidate : group.getMembers()) {
+            if (candidate.getId().equals(member.getId())) {
+                return candidate.isRemoved();
+            }
+        }
+        return false;
     }
 
     /** Every expense recorded against a group, oldest first. */

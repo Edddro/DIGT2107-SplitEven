@@ -26,7 +26,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Tests editing and deleting an expense (GE-004, FR-009). */
 class ExpenseEditTest {
 
     @TempDir
@@ -55,7 +54,6 @@ class ExpenseEditTest {
         for (MemberModel member : members) {
             groupService.addMember(group, member);
         }
-        // Claire paid $30.00, shared by all three.
         assertTrue(expenseService.add(group, expenseOf("30.00")).isValid());
     }
 
@@ -74,7 +72,6 @@ class ExpenseEditTest {
         return balanceService.balancesFor(group);
     }
 
-    /** The expenses as a restart would load them from the CSV files. */
     private List<ExpenseModel> reloadedExpenses() throws Exception {
         final GroupService reloaded = new GroupService(new CsvStorage(dataDirectory));
         final ExpenseService expenses = new ExpenseService(reloaded);
@@ -182,8 +179,6 @@ class ExpenseEditTest {
     @Test
     @DisplayName("TC-039 An edit saves the shares the validator calculated, not a second calculation")
     void editReusesTheValidatedShares() {
-        // A validator that reports a different split from the equal one the input asks for,
-        // so the saved shares show which calculation update used.
         final Map<MemberModel, Long> validatedShares = Map.of(claire, 1200L, adam, 900L, francis, 900L);
         final ExpenseValidator validator = new ExpenseValidator() {
             @Override
@@ -199,7 +194,6 @@ class ExpenseEditTest {
         assertEquals(validatedShares, onlyExpense().getShares());
     }
 
-    /** Settles a member's debt to Claire with a payment, then removes them (GE-005). */
     private void settleAndRemove(MemberModel member) {
         final PaymentService payments = new PaymentService(groupService, balanceService);
         final long owed = -balances().get(member);
@@ -233,7 +227,6 @@ class ExpenseEditTest {
     @Test
     @DisplayName("GE-005 An expense paid by a removed member cannot be edited")
     void expensePaidByARemovedMemberCannotBeEdited() {
-        // Francis paid $30.00 too, so Adam owes him $10.00 and Claire $10.00.
         assertTrue(expenseService.add(group, new ExpenseInput("30.00", francis, PaymentMethod.DEBIT,
                 LocalDate.of(2026, 11, 21), "Food", "", members)).isValid());
         assertTrue(new PaymentService(groupService, balanceService).add(group, new PaymentInput(

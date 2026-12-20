@@ -51,12 +51,6 @@ public class ExpenseService {
         return result;
     }
 
-    /**
-     * Replaces an expense with an edited version, checked by the same rules as a
-     * new one (GE-004, FR-009). The expense keeps its id.
-     *
-     * @return every failed check, or an empty result once the edit is saved
-     */
     public ValidationResult update(GroupModel group, ExpenseModel existing, ExpenseInput input) {
         Objects.requireNonNull(group, "group");
         Objects.requireNonNull(existing, "existing");
@@ -75,7 +69,6 @@ public class ExpenseService {
             return result;
         }
 
-        // Reuse what the validator already worked out, as add does (#13).
         final long amountCents = result.getCalculatedAmountCents().orElseThrow(
                 () -> new IllegalStateException("A valid expense must have a parsed amount"));
         final Map<MemberModel, Long> shares = result.getCalculatedShares().orElseThrow(
@@ -96,11 +89,6 @@ public class ExpenseService {
         return result;
     }
 
-    /**
-     * Deletes an expense (GE-004, FR-009). The caller confirms with the user first.
-     *
-     * @return false, with nothing deleted, when a member of the expense has been removed
-     */
     public boolean delete(GroupModel group, ExpenseModel expense) {
         Objects.requireNonNull(group, "group");
         Objects.requireNonNull(expense, "expense");
@@ -111,14 +99,6 @@ public class ExpenseService {
         return true;
     }
 
-    /**
-     * The first member of an expense (payer, then sharers) who has since been removed from
-     * the group, or null when every one of them is still in it.
-     *
-     * Such an expense stays in the history as it is (GE-005). Editing or deleting it would
-     * move money onto or off a member who no longer shows on the main screen, so their
-     * hidden balance would stop being zero.
-     */
     public static MemberModel removedMemberIn(GroupModel group, ExpenseModel expense) {
         Objects.requireNonNull(group, "group");
         Objects.requireNonNull(expense, "expense");
@@ -133,13 +113,11 @@ public class ExpenseService {
         return null;
     }
 
-    /** Why an expense with a removed member cannot be edited or deleted. */
     public static String lockedMessage(MemberModel removed) {
         return removed.getName() + " was removed from this group, so this expense can't be"
                 + " edited or deleted.";
     }
 
-    /** Looks the member up by id, so a copy loaded from the CSV files still counts. */
     private static boolean isRemoved(GroupModel group, MemberModel member) {
         for (MemberModel candidate : group.getMembers()) {
             if (candidate.getId().equals(member.getId())) {

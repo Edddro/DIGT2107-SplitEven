@@ -319,10 +319,6 @@ public class AddExpenseView {
         return historyList.getSelectionModel().getSelectedItem();
     }
 
-    /**
-     * Greys out Edit and Delete when nothing is selected, or when the selected expense
-     * involves a removed member, and then says why (GE-004, GE-005).
-     */
     private void showLocked(ExpenseModel selected) {
         final MemberModel removed = selected == null
                 ? null
@@ -338,7 +334,6 @@ public class AddExpenseView {
         return lockedNote.isVisible() ? lockedNote.getText() : "";
     }
 
-    /** Loads a saved expense into the form so it can be edited (GE-004). */
     public void startEditing(ExpenseModel expense) {
         clearMessages();
         hideDeleteConfirmation();
@@ -349,7 +344,6 @@ public class AddExpenseView {
         fillForm(expense);
     }
 
-    /** Empties the form and goes back to adding a new expense. */
     public void stopEditing() {
         title.setText("Add Expense - " + group.getName());
         saveButton.setText("Save");
@@ -358,7 +352,6 @@ public class AddExpenseView {
         clearForm();
     }
 
-    /** Asks the user to confirm before an expense is deleted (GE-004). */
     public void showDeleteConfirmation(ExpenseModel expense) {
         deleteQuestion.setText("Delete the expense of $"
                 + Money.format(expense.getAmountCents()) + " from "
@@ -387,7 +380,6 @@ public class AddExpenseView {
         for (CheckBox checkBox : sharedByBoxes) {
             checkBox.setSelected(shareFor(expense, (MemberModel) checkBox.getUserData()) != null);
         }
-        // An equal split shows as equal; any other split shows as the saved amounts.
         splitMethodBox.setValue(isEqualSplit(expense) ? SplitMethod.EQUAL : SplitMethod.AMOUNT);
         clearSplitFields();
         if (splitMethodBox.getValue() == SplitMethod.AMOUNT) {
@@ -414,7 +406,6 @@ public class AddExpenseView {
         return true;
     }
 
-    /** What a member owes on an expense, or null when they do not share it. */
     private static Long shareFor(ExpenseModel expense, MemberModel member) {
         for (Map.Entry<MemberModel, Long> share : expense.getShares().entrySet()) {
             if (share.getKey().getId().equals(member.getId())) {
@@ -442,7 +433,6 @@ public class AddExpenseView {
         return amountField;
     }
 
-    /** The message beside a field, or an empty string when it passed. */
     public String errorMessageFor(ExpenseField field) {
         final Label label = errorLabels.get(field);
         return label == null ? "" : label.getText();

@@ -35,7 +35,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Tests the edit and delete controls in the expense history (GE-004, FR-009). */
 class EditExpenseFormTest {
 
     @TempDir
@@ -50,7 +49,6 @@ class EditExpenseFormTest {
     private MemberModel adam;
     private MemberModel francis;
 
-    // one window for every test
     private static Stage stage;
 
     @BeforeAll
@@ -106,7 +104,6 @@ class EditExpenseFormTest {
                 for (MemberModel member : Arrays.asList(claire, adam, francis)) {
                     groupService.addMember(group, member);
                 }
-                // Claire paid $30.00, shared by all three.
                 expenseService.add(group, new ExpenseInput("30.00", claire, PaymentMethod.DEBIT,
                         LocalDate.of(2026, 11, 20), "Groceries", "No Frills run",
                         Arrays.asList(claire, adam, francis)));
@@ -200,9 +197,9 @@ class EditExpenseFormTest {
                     LocalDate.of(2026, 11, 21), "Transport", "",
                     Arrays.asList(claire, adam, francis)));
             view.setHistory(expenseService.expensesFor(group));
-            view.getHistoryList().getSelectionModel().select(1);    // the older $30.00 expense
+            view.getHistoryList().getSelectionModel().select(1);
             view.getDeleteButton().fire();
-            view.getHistoryList().getSelectionModel().select(0);    // the newer $12.00 one
+            view.getHistoryList().getSelectionModel().select(0);
             view.getConfirmDeleteButton().fire();
         });
 
@@ -265,7 +262,6 @@ class EditExpenseFormTest {
     @DisplayName("GE-005 Edit and Delete are greyed out for an expense with a removed member")
     void editAndDeleteAreOffForAnExpenseWithARemovedMember() throws Exception {
         onFxThread(() -> {
-            // Francis settles his $10.00 with Claire, then leaves the group.
             assertTrue(new PaymentService(groupService, balanceService).add(group,
                     new PaymentInput(francis, claire, PaymentMethod.E_TRANSFER, "10.00")).isValid());
             groupService.saveGroupChanges(group, group.getName(), List.of(), List.of(francis));

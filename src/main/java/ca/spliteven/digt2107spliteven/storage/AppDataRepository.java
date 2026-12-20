@@ -84,7 +84,6 @@ public class AppDataRepository {
         saveOrRollback(() -> expenses.remove(expense));
     }
 
-    /** Replaces one expense with an edited version (GE-004, FR-009). */
     public void updateExpense(GroupModel group, ExpenseModel original, ExpenseModel replacement)
             throws IOException {
         requireKnownGroup(group);
@@ -95,7 +94,6 @@ public class AppDataRepository {
         saveOrRollback(() -> expenses.set(index, replaced));
     }
 
-    /** Removes an expense from its group (GE-004, FR-009). */
     public void removeExpense(GroupModel group, ExpenseModel expense) throws IOException {
         requireKnownGroup(group);
         List<ExpenseModel> expenses = appData.expensesFor(group);

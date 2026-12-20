@@ -10,8 +10,7 @@ import java.io.UncheckedIOException;
 /**
  * Wires the Add Expense form to the expense service.
  *
- * The same form adds a new expense and edits a saved one (GE-004): while an
- * expense is being edited, Save replaces it.
+ * 
  */
 public class AddExpenseController {
 
@@ -19,10 +18,8 @@ public class AddExpenseController {
     private final AddExpenseView view;
     private final GroupModel group;
 
-    /** The expense being edited, or null when adding a new one. */
     private ExpenseModel editing;
 
-    /** The expense the delete question is about, or null when nothing was asked. */
     private ExpenseModel pendingDelete;
 
     public AddExpenseController(ExpenseService expenseService,
@@ -96,7 +93,6 @@ public class AddExpenseController {
         view.hideDeleteConfirmation();
     }
 
-    /** Deletes the expense the question was about, not whatever is selected now. */
     private void delete() {
         final ExpenseModel expense = pendingDelete;
         cancelDelete();
